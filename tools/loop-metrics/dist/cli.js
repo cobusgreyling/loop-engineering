@@ -36,7 +36,9 @@ async function main() {
         let days;
         if (values.timeframe) {
             const match = values.timeframe.match(/^(\d+)d$/);
-            if (match) {
+            // filterEntries only applies a window of at least one day, so "0d"
+            // would silently report all time under a "Timeframe: 0d" label.
+            if (match && parseInt(match[1], 10) > 0) {
                 days = parseInt(match[1], 10);
             }
             else {
