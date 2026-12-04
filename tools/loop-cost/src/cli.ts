@@ -36,6 +36,8 @@ function parseArgs(argv: string[]) {
     else if (a === '--list') list = true;
     else if (a === '--with-caching') withCaching = true;
     else if (a === '--help' || a === '-h') return { help: true as const };
+    // "--levle L3" would otherwise print the L1 default estimate as if it answered the question.
+    else throw new Error(`Unknown flag "${a}". Run loop-cost --help for the accepted flags.`);
   }
 
   return { help: false as const, pattern, cadence, level, conservative, json, list, orchestration, withCaching };
