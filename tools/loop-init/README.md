@@ -55,9 +55,9 @@ npx @cobusgreyling/loop-init . -p ci-sweeper -t claude --with-foundry --model-pr
 |------|--------|---------|
 | `--model-provider` | `anthropic`, `minimax`, `orcarouter`, `cheaperinference` | `anthropic` |
 | `--region` | `global_en`, `cn_zh` | `global_en` |
-| `--model` | `MiniMax-M3.1-Flash`, `MiniMax-M3`, `orcarouter/fusion`, `orcarouter/fusion-flash`, `orcarouter/auto`, `orcarouter/free`, `gpt-5.4-mini`, `gpt-5.4`, `claude-sonnet-5`, `gemini-3.1-pro`, `deepseek-v4-flash`, `glm-5.3` | `MiniMax-M3.1-Flash` / `orcarouter/fusion` / `gpt-5.4-mini` |
+| `--model` | `MiniMax-M3.1-Flash`, `MiniMax-M3`, `MiniMax-M4`, `orcarouter/fusion`, `orcarouter/fusion-flash`, `orcarouter/auto`, `orcarouter/free`, `gpt-5.4-mini`, `gpt-5.4`, `claude-sonnet-5`, `gemini-3.1-pro`, `deepseek-v4-flash`, `glm-5.3` | `MiniMax-M3.1-Flash` / `orcarouter/fusion` / `gpt-5.4-mini` |
 
-MiniMax's current catalog lists `MiniMax-M3.1-Flash` first, followed by `MiniMax-M3`. Explicit `--model MiniMax-M2.7` remains accepted and adds that legacy model's metadata only when selected. Existing `.foundry/stack.yaml` files, including saved custom models, are never overwritten.
+MiniMax's current catalog lists `MiniMax-M3.1-Flash` first, followed by `MiniMax-M3` and `MiniMax-M4`. Explicit `--model MiniMax-M2.7` remains accepted and adds that legacy model's metadata only when selected. Existing `.foundry/stack.yaml` files, including saved custom models, are never overwritten.
 
 Flash supports adaptive thinking only, with effort levels `low`, `medium`, `high`, `xhigh`, and `max` (default). The generated capability metadata is descriptive; the consuming runtime maps effort to OpenAI `reasoning_effort` or Anthropic `output_config.effort`. No API requests are sent by this scaffolder. M3's standard pricing is recorded for input up to 512k, with the higher tier above 512k recorded separately. See the [MiniMax API reference](https://platform.minimax.io/docs/api-reference/text-openai-api) and [pricing](https://platform.minimax.io/docs/pricing/overview#models/text).
 

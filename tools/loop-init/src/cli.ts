@@ -158,6 +158,16 @@ const MINIMAX_MODELS: MiniMaxModel[] = [
     pricing: { input: 0.3, output: 1.2, cacheRead: 0.06, cacheWrite: null },
     longContextPricing: { input: 0.6, output: 2.4, cacheRead: 0.12 },
   },
+  {
+    id: 'MiniMax-M4',
+    contextWindow: 1_000_000,
+    maxOutputTokens: 262_144,
+    inputModalities: ['text', 'image', 'video'],
+    thinking: ['adaptive'],
+    reasoningEffort: ['low', 'medium', 'high', 'xhigh', 'max'],
+    defaultReasoningEffort: 'max',
+    pricing: { input: 0.8, output: 3.1, cacheRead: 0.05, cacheWrite: null },
+  },
 ];
 
 // Keep explicit legacy selections working without advertising them in new stacks.

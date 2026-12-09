@@ -317,7 +317,7 @@ test('loop-init --with-foundry --model-provider minimax emits MiniMax provider p
     assert.match(stack, /primitive: model\/minimax/);
     assert.match(stack, /model: MiniMax-M3\.1-Flash\n/);
     assert.deepEqual([...stack.matchAll(/- id: (MiniMax-\S+)/g)].map((match) => match[1]), [
-      'MiniMax-M3.1-Flash', 'MiniMax-M3',
+      'MiniMax-M3.1-Flash', 'MiniMax-M3', 'MiniMax-M4',
     ]);
     const flash = stack.split('- id: MiniMax-M3.1-Flash\n')[1].split('- id: MiniMax-M3\n')[0];
     assert.match(flash, /context_window: 1000000/);
@@ -373,7 +373,7 @@ test('loop-init --with-foundry minimax --region cn_zh selects CN region and mode
 });
 
 for (const region of ['global_en', 'cn_zh']) {
-  for (const model of [undefined, 'MiniMax-M3.1-Flash', 'MiniMax-M3']) {
+  for (const model of [undefined, 'MiniMax-M3.1-Flash', 'MiniMax-M3', 'MiniMax-M4']) {
     test(`loop-init serializes MiniMax ${model ?? 'default'} in ${region}`, async () => {
       const dir = await mkdtemp(path.join(tmpdir(), 'loop-init-minimax-current-'));
       try {
@@ -384,13 +384,19 @@ for (const region of ['global_en', 'cn_zh']) {
         assert.ok(stack.includes(`        model: ${model ?? 'MiniMax-M3.1-Flash'}\n`));
         assert.ok(stack.includes(`        region: ${region}\n`));
         assert.deepEqual([...stack.matchAll(/- id: (MiniMax-\S+)/g)].map((match) => match[1]), [
-          'MiniMax-M3.1-Flash', 'MiniMax-M3',
+          'MiniMax-M3.1-Flash', 'MiniMax-M3', 'MiniMax-M4',
         ]);
         for (const domain of ['api.minimax.io', 'api.minimaxi.com']) {
           assert.ok(stack.includes(`openai_base_url: https://${domain}/v1`));
           assert.ok(stack.includes(`anthropic_base_url: https://${domain}/anthropic`));
         }
-        const m3 = stack.split('- id: MiniMax-M3\n')[1].split('        endpoints:')[0];
+        const m3 = stack.split('- id: MiniMax-M3\n')[1].split('- id: MiniMax-M4\n')[0];
+        const m4 = stack.split('- id: MiniMax-M4\n')[1].split('        endpoints:')[0];
+        assert.match(m4, /context_window: 1000000/);
+        assert.match(m4, /max_output_tokens: 262144/);
+        assert.match(m4, /thinking: \[adaptive\]/);
+        assert.match(m4, /reasoning_effort: \[low, medium, high, xhigh, max\]/);
+        assert.match(m4, /pricing_usd_per_million_tokens:\n\s+input: 0\.8\n\s+output: 3\.1\n\s+cache_read: 0\.05/);
         assert.match(m3, /input_modalities: \[text, image, video\]/);
         assert.match(m3, /thinking: \[adaptive, disabled\]/);
         assert.match(m3, /pricing_usd_per_million_tokens:\n\s+input: 0\.3\n\s+output: 1\.2\n\s+cache_read: 0\.06/);

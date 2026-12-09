@@ -116,7 +116,7 @@ npx @cobusgreyling/loop init . --pattern ci-sweeper --tool claude \
 > **MiniMax Foundry flags:**
 > - `--model-provider minimax`
 > - `--region`: `global_en` (default) | `cn_zh`
-> - `--model`: `MiniMax-M3.1-Flash` (default) | `MiniMax-M3`
+> - `--model`: `MiniMax-M3.1-Flash` (default) | `MiniMax-M3` | `MiniMax-M4`
 >
 > See [harness-foundry](https://github.com/cobusgreyling/harness-foundry) for full provider and stack runtime documentation.
 
