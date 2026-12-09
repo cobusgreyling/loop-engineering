@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "myspec": {
+      "type": "http",
+      "url": "https://mcp.myspec.dev/mcp",
+      "headers": {
+        "Authorization": "Bearer REPLACE_WITH_MYSPEC_API_TOKEN",
+        "X-MCP-Tools": "list_projects,get_project,list_spec_file,read_spec_file,list_tasks"
+      }
+    }
+  }
+}
