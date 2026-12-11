@@ -32,6 +32,18 @@ export interface CheckInput {
     paths: string[];
 }
 /**
+ * Reduce a caller-supplied path to the shape git writes in `git diff --name-only`:
+ * forward slashes, no `./` prefix, no `.`/`..` segments, no trailing slash.
+ *
+ * Policy globs are authored against repo-relative paths, so matching the raw
+ * argument lets equivalent spellings slip past the denylist: `./secrets/prod.json`,
+ * `docs/../secrets/prod.json` and `secrets\prod.json` are the same file git
+ * reports as `secrets/prod.json`, but `**\/secrets/**` matches none of them.
+ * Leading `..` segments are preserved instead of dropped — a path that leaves the
+ * repository must stay visibly outside it rather than collapse onto an in-repo name.
+ */
+export declare function normalizePolicyPath(raw: string): string;
+/**
  * Evaluate a proposed change against static policy. Checks the cheapest and
  * most severe condition first (denylist), then file-count, then the
  * auto-merge allowlist — mirroring loop-context's checkCircuitBreaker
@@ -41,5 +53,9 @@ export interface CheckInput {
  * matches a path segment starting with `.`, so denylist entries like
  * `**\/secrets/**` or `**\/*_key*` would silently miss `.secrets/prod.json`
  * or `.aws_key`, exactly the paths a denylist most needs to catch.
+ *
+ * Paths are normalized and deduplicated first: matching runs on the git-shaped
+ * spelling, and one file listed twice (`a.js,a.js`) counts once against maxFiles
+ * rather than tripping the threshold with repetition.
  */
 export declare function checkGate(input: CheckInput): GateDecision;
