@@ -2,7 +2,7 @@
 
 import { parseArgs } from 'node:util';
 import path from 'node:path';
-import { parseLogFile, filterEntries, aggregateMetrics } from './metrics.js';
+import { scanLogFile, filterEntries, aggregateMetrics } from './metrics.js';
 
 const { values } = parseArgs({
   options: {
@@ -37,7 +37,16 @@ const bold = '\x1b[1m';
 async function main() {
   try {
     const logPath = path.resolve(process.cwd(), values.log as string);
-    const entries = await parseLogFile(logPath);
+    const scan = await scanLogFile(logPath);
+    const entries = scan.entries;
+
+    // A silent zero is the worst answer here: the dashboard looks like a healthy
+    // idle loop while the runs sit in the file, just outside the appended section.
+    if (scan.entriesBeforeMarker > 0) {
+      console.error(
+        `${yellow}Warning:${reset} ${scan.entriesBeforeMarker} run line(s) sit before the "Loop appends below this line" marker; they are not counted. See loop-run-log.md in loop-init for the expected layout.`
+      );
+    }
 
     let days: number | undefined;
     if (values.timeframe) {

@@ -18,6 +18,14 @@ export interface MetricsDashboard {
     roiScore: number;
     avgDurationS: number;
 }
+export interface LogScan {
+    entries: RunEntry[];
+    /** `<!-- Loop appends below this line -->` was found; without it nothing is read. */
+    sawAppendMarker: boolean;
+    /** JSON-shaped lines that sit before the marker, i.e. runs this tool cannot see. */
+    entriesBeforeMarker: number;
+}
+export declare function scanLogFile(filePath: string): Promise<LogScan>;
 export declare function parseLogFile(filePath: string): Promise<RunEntry[]>;
 export declare function filterEntries(entries: RunEntry[], pattern?: string, days?: number): RunEntry[];
 export declare function aggregateMetrics(entries: RunEntry[]): MetricsDashboard;
