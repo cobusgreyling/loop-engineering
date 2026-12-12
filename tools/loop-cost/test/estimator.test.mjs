@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   assertValidLevel,
@@ -96,6 +96,16 @@ test('CLI: JSON reports nonzero average daily spend for a two-day cadence', () =
   assert.equal(r.scenarios.report.tokensPerRun, 50000);
   assert.equal(r.scenarios.report.tokensPerDay, 25000);
   assert.equal(r.scenarios.realistic.tokensPerDay, 9625);
+});
+
+test('CLI: rejects an unknown flag instead of estimating without it', () => {
+  const r = spawnSync(process.execPath, [
+    fileURLToPath(new URL('../dist/cli.js', import.meta.url)),
+    '--pattern', 'ci-sweeper', '--levle', 'L3', '--json',
+  ], { encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  assert.equal(r.stdout, '');
+  assert.match(r.stderr, /Unknown flag "--levle"/);
 });
 
 test('estimateCost: ci-sweeper 15m L2 warns on high spend', () => {
