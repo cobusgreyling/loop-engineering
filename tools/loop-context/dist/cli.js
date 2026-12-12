@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { buildContextInjection, checkCircuitBreaker, pruneLedger, summarizeAttempts, DEFAULT_BREAKER, DEFAULT_PRUNE, assertSimilarityThreshold, } from './context-manager.js';
-import { resolveTokenBudgetFromPattern, resolveDailyBudgetFromPattern, } from './budget-resolver.js';
+import { assertValidBudgetScenario, resolveTokenBudgetFromPattern, resolveDailyBudgetFromPattern, } from './budget-resolver.js';
 import { recordDailySpend } from './daily-spend.js';
 /** Reject NaN/0/floats so a bad flag cannot silently disable the breaker. */
 function parsePositiveIntFlag(raw, flag) {
@@ -43,6 +43,9 @@ function parseArgs(argv) {
     let dailyBudgetFromPattern;
     let dailyStateDir = '.loop-context';
     let onExceed;
+    // Which budget-tuning flags the caller actually typed: without a pattern none of
+    // them is ever read, so an invalid value used to look accepted.
+    const tuned = { level: false, scenario: false, cadence: false, conservative: false };
     const base = () => ({
         op, json, breaker, prune,
         budgetFromPattern, budgetLevel, budgetScenario, budgetCadence, budgetConservative,
@@ -76,14 +79,26 @@ function parseArgs(argv) {
             breaker.tokenBudget = parsePositiveIntFlag(argv[++i], '--token-budget');
         else if (a === '--budget-from-pattern')
             budgetFromPattern = argv[++i];
-        else if (a === '--budget-level')
+        else if (a === '--budget-level') {
             budgetLevel = argv[++i];
-        else if (a === '--budget-scenario')
+            tuned.level = true;
+            if (!['L1', 'L2', 'L3'].includes(budgetLevel)) {
+                throw new Error(`--budget-level must be one of L1, L2, L3; got "${budgetLevel}".`);
+            }
+        }
+        else if (a === '--budget-scenario') {
             budgetScenario = argv[++i];
-        else if (a === '--budget-cadence')
+            tuned.scenario = true;
+            assertValidBudgetScenario(budgetScenario);
+        }
+        else if (a === '--budget-cadence') {
             budgetCadence = argv[++i];
-        else if (a === '--budget-conservative')
+            tuned.cadence = true;
+        }
+        else if (a === '--budget-conservative') {
             budgetConservative = true;
+            tuned.conservative = true;
+        }
         else if (a === '--daily-budget-from-pattern')
             dailyBudgetFromPattern = argv[++i];
         else if (a === '--daily-state-dir')
@@ -103,6 +118,20 @@ function parseArgs(argv) {
         // come back CONTINUE, the same silent fail-open the value checks above refuse.
         else
             throw new Error(`Unknown flag "${a}". Run loop-context --help for the accepted flags.`);
+    }
+    // A tuning flag with no pattern is never read, so a mistyped level or scenario
+    // would look accepted while the budget stayed on its default. Name the flags
+    // actually typed and the flag that makes them mean something.
+    if (!budgetFromPattern && !dailyBudgetFromPattern) {
+        const typed = [
+            tuned.level && '--budget-level',
+            tuned.scenario && '--budget-scenario',
+            tuned.cadence && '--budget-cadence',
+            tuned.conservative && '--budget-conservative',
+        ].filter((flag) => typeof flag === 'string');
+        if (typed.length > 0) {
+            throw new Error(`${typed.join(', ')} only applies to a budget resolved from a pattern; pass --budget-from-pattern <id> (or --daily-budget-from-pattern <id>) as well.`);
+        }
     }
     return { help: false, ledger, ...base() };
 }
