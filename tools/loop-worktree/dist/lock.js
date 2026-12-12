@@ -113,6 +113,33 @@ function isWildcardSegment(segment) {
     return /[*?]/.test(segment);
 }
 /**
+ * Reduce a lock path to one spelling, the shape git prints for the same file.
+ *
+ * `lock --paths ./src/x.ts` and `lock --paths src/x.ts` name one file, but the
+ * overlap check compares segments textually, so the two spellings read as
+ * unrelated and two owners could hold the same file at once. Windows
+ * separators, a trailing slash and `..` folders are the same kind of noise;
+ * leading `..` segments stay (a path that leaves the repository must not
+ * collapse onto an in-repo name). Wildcards are left untouched.
+ */
+export function normalizeLockPath(raw) {
+    const slashed = String(raw ?? '').replace(/\\/g, '/').trim();
+    const parts = [];
+    for (const segment of slashed.split('/')) {
+        if (segment === '' || segment === '.')
+            continue;
+        if (segment === '..') {
+            if (parts.length > 0 && parts[parts.length - 1] !== '..')
+                parts.pop();
+            else
+                parts.push('..');
+            continue;
+        }
+        parts.push(segment);
+    }
+    return parts.join('/');
+}
+/**
  * Two path globs "overlap" if some path could match both. Segment by segment, a
  * position where both sides have a literal (non-wildcard) segment has to agree,
  * and a wildcard segment (`*` or `**`) is compatible with anything at that
@@ -122,12 +149,17 @@ function isWildcardSegment(segment) {
  * segment is a wildcard (`src/**` covers `src/nested/foo.ts`); otherwise a shorter
  * path is a distinct, shallower file and does not overlap. Deliberately simple --
  * an advisory lock, not a full glob engine.
+ *
+ * Both sides are normalized first: the check is textual, so `./src/x.ts` and
+ * `src/x.ts` would otherwise be two different files to it.
  */
 export function pathsOverlap(a, b) {
-    if (a === b)
+    const left = normalizeLockPath(a);
+    const right = normalizeLockPath(b);
+    if (left === right)
         return true;
-    const segA = a.split('/').filter(Boolean);
-    const segB = b.split('/').filter(Boolean);
+    const segA = left.split('/').filter(Boolean);
+    const segB = right.split('/').filter(Boolean);
     return segmentsOverlap(segA, 0, segB, 0);
 }
 const isDoubleStar = (segment) => segment === '**';
