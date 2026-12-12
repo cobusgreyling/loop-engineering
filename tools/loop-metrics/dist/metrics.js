@@ -1,18 +1,36 @@
 import { readFile } from 'node:fs/promises';
-export async function parseLogFile(filePath) {
+export async function scanLogFile(filePath) {
     const content = await readFile(filePath, 'utf8');
     const lines = content.split('\n');
     const entries = [];
     let inLogSection = false;
+    let entriesBeforeMarker = 0;
     for (const line of lines) {
         if (line.includes('<!-- Loop appends below this line -->')) {
             inLogSection = true;
             continue;
         }
-        if (!inLogSection || line.trim() === '')
+        const trimmed = line.trim();
+        if (!inLogSection) {
+            // A run log can lose its marker (an archived copy, a hand-edited file, a
+            // generator that never wrote it). Those lines are still runs; counting them
+            // here lets the CLI say so instead of printing a confident "Total Runs: 0".
+            if (trimmed.startsWith('{')) {
+                try {
+                    const entry = JSON.parse(trimmed);
+                    if (entry.run_id && entry.pattern)
+                        entriesBeforeMarker += 1;
+                }
+                catch {
+                    // Not a run line either way.
+                }
+            }
+            continue;
+        }
+        if (trimmed === '')
             continue;
         try {
-            const entry = JSON.parse(line.trim());
+            const entry = JSON.parse(trimmed);
             if (entry.run_id && entry.pattern) {
                 entries.push(entry);
             }
@@ -21,7 +39,10 @@ export async function parseLogFile(filePath) {
             // Ignore malformed lines
         }
     }
-    return entries;
+    return { entries, sawAppendMarker: inLogSection, entriesBeforeMarker };
+}
+export async function parseLogFile(filePath) {
+    return (await scanLogFile(filePath)).entries;
 }
 export function filterEntries(entries, pattern, days) {
     let filtered = entries;
