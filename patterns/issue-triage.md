@@ -91,4 +91,4 @@ See `examples/github-actions/` for a starter workflow that can react to issue ev
 - Engineer-reported "I always know what the top 5 things are" score (qualitative, from state file reviews).
 - Number of duplicates caught before two people start working on them.
 
-See also: [Daily Triage](../daily-triage.md) (this loop is a feeder), [Multi-Loop Coordination](../docs/multi-loop.md), and the [Loop Design Checklist](../../docs/loop-design-checklist.md).
+See also: [Daily Triage](../daily-triage.md) (this loop is a feeder), [Multi-Loop Coordination](../docs/multi-loop.md), and the [Loop Design Checklist](../docs/loop-design-checklist.md).
