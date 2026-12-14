@@ -153,3 +153,40 @@ test('loop-swarm handles exit-code-0 no-op majority', async () => {
   }
 });
 
+
+test('loop-swarm names the minority patch when the no-op majority wins', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'loop-swarm-test-'));
+  try {
+    await setupGit(root);
+
+    const counterFile = join(tmpdir(), 'loop-swarm-counter-' + Math.random().toString().slice(2));
+    await writeFile(counterFile, '0');
+
+    const scriptPath = join(root, 'agent.cjs');
+    await writeFile(scriptPath, `
+      const fs = require('fs');
+      const counterFile = '${counterFile.replace(/\\/g, '\\\\')}';
+      const counter = parseInt(fs.readFileSync(counterFile, 'utf8'), 10);
+      fs.writeFileSync(counterFile, (counter + 1).toString());
+      if (counter === 2) {
+        fs.writeFileSync('changes.txt', 'some change\\n');
+      }
+    `);
+
+    const result = spawnSync('node', [cliPath, 'run', '--count', '3', '--', 'node', scriptPath], {
+      cwd: root,
+      encoding: 'utf8'
+    });
+
+    // The no-op majority still decides the outcome, but the third agent's patch
+    // is left on disk -- the run must say so instead of printing a bare success.
+    assert.strictEqual(result.status, 0, `CLI failed: ${result.stderr || result.stdout}`);
+    assert.match(result.stdout, /Consensus reached! 2\/3 agents produced NO changes/);
+    assert.match(result.stdout, /1 agent\(s\) still produced a patch/);
+    assert.match(result.stdout, /\.loop-sandbox[\\/]patches[\\/]sandbox-[0-9a-f]+\.patch/);
+
+    await rm(counterFile, { force: true });
+  } finally {
+    await rm(root, { recursive: true, force: true }).catch(() => {});
+  }
+});
