@@ -307,6 +307,16 @@ ${models}
 ${endpoints}`;
 }
 
+const VALUE_FLAGS = new Set([
+  '--pattern',
+  '-p',
+  '--tool',
+  '-t',
+  '--model-provider',
+  '--region',
+  '--model',
+]);
+
 function parseArgs(argv: string[]) {
   let pattern: Pattern = 'daily-triage';
   let tool: Tool = 'claude';
@@ -321,18 +331,24 @@ function parseArgs(argv: string[]) {
 
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--pattern' || a === '-p') pattern = argv[++i] as Pattern;
-    else if (a === '--tool' || a === '-t') tool = argv[++i] as Tool;
-    else if (a === '--dry-run') dryRun = true;
+    if (VALUE_FLAGS.has(a)) {
+      const value = argv[++i];
+      if (value === undefined || value.startsWith('-')) {
+        throw new Error(`Option ${a} requires a value`);
+      }
+      if (a === '--pattern' || a === '-p') pattern = value as Pattern;
+      else if (a === '--tool' || a === '-t') tool = value as Tool;
+      else if (a === '--model-provider') modelProvider = value as ModelProvider;
+      else if (a === '--region') region = value as MiniMaxRegion;
+      else model = value;
+    } else if (a === '--dry-run') dryRun = true;
     else if (a === '--with-foundry') withFoundry = true;
     else if (a === '--with-memory') withMemory = true;
     else if (a === '--with-fleet') withFleet = true;
-    else if (a === '--model-provider') modelProvider = argv[++i] as ModelProvider;
-    else if (a === '--region') region = argv[++i] as MiniMaxRegion;
-    else if (a === '--model') model = argv[++i];
     else if (a === '--help' || a === '-h')
       return { help: true as const, pattern, tool, target, dryRun, withFoundry, withMemory, withFleet, modelProvider, region, model };
-    else if (!a.startsWith('-')) target = a;
+    else if (a.startsWith('-')) throw new Error(`Unknown option: ${a}`);
+    else target = a;
   }
 
   return { help: false as const, pattern, tool, target, dryRun, withFoundry, withMemory, withFleet, modelProvider, region, model };

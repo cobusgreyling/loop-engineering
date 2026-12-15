@@ -222,6 +222,15 @@ ${models}
         endpoints:
 ${endpoints}`;
 }
+const VALUE_FLAGS = new Set([
+    '--pattern',
+    '-p',
+    '--tool',
+    '-t',
+    '--model-provider',
+    '--region',
+    '--model',
+]);
 function parseArgs(argv) {
     let pattern = 'daily-triage';
     let tool = 'claude';
@@ -235,10 +244,22 @@ function parseArgs(argv) {
     let model = MINIMAX_DEFAULT_MODEL;
     for (let i = 0; i < argv.length; i++) {
         const a = argv[i];
-        if (a === '--pattern' || a === '-p')
-            pattern = argv[++i];
-        else if (a === '--tool' || a === '-t')
-            tool = argv[++i];
+        if (VALUE_FLAGS.has(a)) {
+            const value = argv[++i];
+            if (value === undefined || value.startsWith('-')) {
+                throw new Error(`Option ${a} requires a value`);
+            }
+            if (a === '--pattern' || a === '-p')
+                pattern = value;
+            else if (a === '--tool' || a === '-t')
+                tool = value;
+            else if (a === '--model-provider')
+                modelProvider = value;
+            else if (a === '--region')
+                region = value;
+            else
+                model = value;
+        }
         else if (a === '--dry-run')
             dryRun = true;
         else if (a === '--with-foundry')
@@ -247,15 +268,11 @@ function parseArgs(argv) {
             withMemory = true;
         else if (a === '--with-fleet')
             withFleet = true;
-        else if (a === '--model-provider')
-            modelProvider = argv[++i];
-        else if (a === '--region')
-            region = argv[++i];
-        else if (a === '--model')
-            model = argv[++i];
         else if (a === '--help' || a === '-h')
             return { help: true, pattern, tool, target, dryRun, withFoundry, withMemory, withFleet, modelProvider, region, model };
-        else if (!a.startsWith('-'))
+        else if (a.startsWith('-'))
+            throw new Error(`Unknown option: ${a}`);
+        else
             target = a;
     }
     return { help: false, pattern, tool, target, dryRun, withFoundry, withMemory, withFleet, modelProvider, region, model };
