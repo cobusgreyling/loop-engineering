@@ -14,20 +14,27 @@ interface Flags {
   json: boolean;
 }
 
+/**
+ * A flag's value never starts with `-`: "--action --paths a.js" used to read
+ * "--paths" as the action (and then report "a.js" as an unknown flag), while
+ * "--gate-file --json" opened a policy file literally named "--json" and lost
+ * the output flag. The guard the --paths branch already had, for every value.
+ */
+function takeValue(flag: string, value: string | undefined): string {
+  if (value === undefined || value === '' || value.startsWith('-')) {
+    throw new Error(`${flag} requires a value.`);
+  }
+  return value;
+}
+
 function parseFlags(argv: string[]): Flags {
   const flags: Flags = { help: false, gateFile: 'gate.yaml', json: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--help' || a === '-h') flags.help = true;
-    else if (a === '--action') flags.action = argv[++i];
-    else if (a === '--paths') {
-      const value = argv[++i];
-      if (value === undefined || value.startsWith('--') || value === '-h') {
-        throw new Error('--paths requires a comma-separated list of file paths.');
-      }
-      flags.paths = value;
-    }
-    else if (a === '--gate-file') flags.gateFile = argv[++i];
+    else if (a === '--action') flags.action = takeValue(a, argv[++i]);
+    else if (a === '--paths') flags.paths = takeValue(a, argv[++i]);
+    else if (a === '--gate-file') flags.gateFile = takeValue(a, argv[++i]);
     else if (a === '--json') flags.json = true;
     // A typo must not be ignored: "--gatefile strict.yaml" would otherwise fall back to
     // gate.yaml and decide the change on a policy the caller did not name, while
