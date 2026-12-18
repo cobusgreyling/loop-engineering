@@ -223,7 +223,10 @@ async function main() {
             console.log(JSON.stringify(pruneLedger(ledger, args.prune), null, 2));
             return;
         case 'summary': {
-            const summary = summarizeAttempts(ledger);
+            // Group with the same threshold the breaker (and --inject) uses: the
+            // summary is the human view of that decision, so a run must not report
+            // one set of failure groups and then escalate on a different one.
+            const summary = summarizeAttempts(ledger, args.breaker.similarityThreshold);
             if (args.json)
                 console.log(JSON.stringify(summary, null, 2));
             else
@@ -235,7 +238,7 @@ async function main() {
             return;
         case 'status':
         default: {
-            const summary = summarizeAttempts(ledger);
+            const summary = summarizeAttempts(ledger, args.breaker.similarityThreshold);
             const decision = checkCircuitBreaker(ledger, args.breaker);
             console.log(formatSummary(summary));
             console.log('');
