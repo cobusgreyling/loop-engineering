@@ -32,6 +32,7 @@ The local clone/dev path still works if you want to inspect or change the server
 | Safe propose flow | Any write action | Loop opens PR / draft / comment. Human merges or approves. | All L2+ patterns |
 | Knos (shared state) | Give parallel loops one state record instead of one STATE.md each | Local only; no network, no account | Anti-pattern 5, PR Babysitter, Daily Triage |
 | Parallel Search | Find public release notes and fetch migration guidance | Anonymous search + fetch; report-only, public inputs | Dependency Sweeper, Daily Triage |
+| MySpec (read-only) | Check diffs against living specs and task checklists for drift | Streamable HTTP with `X-MCP-Tools` read-only allowlist | Post-Merge Cleanup, PR Babysitter |
 
 ## Example Configurations
 
@@ -49,6 +50,7 @@ See the files in this directory:
   Python 3.10+). `knos-decisions.example.md` beside it shows the record shape; it
   is plain markdown, so it reads with nothing installed and the server is only
   needed for live claims.
+- [`myspec-readonly.mcp.json`](./myspec-readonly.mcp.json): optional read-only spec-drift connector scoped via `X-MCP-Tools`; see the [setup and verification walkthrough](./myspec-spec-drift.md).
 - `safe-write-pattern.md` — the recommended architecture for any mutating action.
 
 ## Usage in a Loop Prompt (Grok example)
