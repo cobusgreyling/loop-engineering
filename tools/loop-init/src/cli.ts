@@ -105,10 +105,10 @@ const FOUNDRY_SHOWCASE =
 /**
  * Model providers selectable for the implementer preset's `interface` layer.
  * The implementer stack defaults to the existing primitive; `minimax`,
- * `orcarouter` and `cheaperinference` emit their own provider primitive with
- * endpoints and model options instead.
+ * `orcarouter`, `cheaperinference` and `nodecode` emit their own provider
+ * primitive with endpoints and model options instead.
  */
-type ModelProvider = 'anthropic' | 'minimax' | 'orcarouter' | 'cheaperinference';
+type ModelProvider = 'anthropic' | 'minimax' | 'orcarouter' | 'cheaperinference' | 'nodecode';
 
 type MiniMaxRegion = 'global_en' | 'cn_zh';
 
@@ -272,6 +272,46 @@ ${models}
             docs_root: https://cheaperinference.com/docs`;
 }
 
+const NODECODE_DEFAULT_MODEL = 'nodecode-cyber-v1';
+const NODECODE_BASE_URL = 'https://api.nodecode.ai';
+
+const NODECODE_MODELS = [
+  {
+    id: 'nodecode-cyber-v1',
+    contextWindow: 1_048_576,
+    notes: 'Cyber v1 coding and security agent model; 1M context, memory-only ZDR',
+  },
+];
+
+const NODECODE_MODEL_IDS = NODECODE_MODELS.map((m) => m.id);
+
+/**
+ * Render the `model/nodecode` interface primitive for the implementer stack.
+ * Nodecode serves Cyber v1 over OpenAI-compatible (`/v1/chat/completions`,
+ * `/v1/responses`) and Anthropic Messages (`/v1/messages`) wire formats on the
+ * same API host. Anthropic clients append `/v1/messages` to the base URL.
+ */
+function nodecodeInterfaceYaml(model: string): string {
+  const models = NODECODE_MODELS.map((m) =>
+    [
+      `          - id: ${m.id}`,
+      `            context_window: ${m.contextWindow}`,
+      `            notes: "${m.notes}"`,
+    ].join('\n'),
+  ).join('\n');
+
+  return `    - primitive: model/nodecode
+      config:
+        model: ${model}
+        models:
+${models}
+        endpoints:
+          global:
+            openai_base_url: ${NODECODE_BASE_URL}/v1
+            anthropic_base_url: ${NODECODE_BASE_URL}
+            docs_root: https://nodecode.ai/docs/cyber`;
+}
+
 /** Render the `model/minimax` interface primitive for the implementer stack. */
 function minimaxInterfaceYaml(model: string, region: MiniMaxRegion): string {
   const models = MINIMAX_MODELS.map((m) =>
@@ -354,7 +394,9 @@ function foundryStackYaml(
           ? orcarouterInterfaceYaml(model)
           : provider === 'cheaperinference'
             ? cheaperinferenceInterfaceYaml(model)
-            : `    - primitive: model/anthropic
+            : provider === 'nodecode'
+              ? nodecodeInterfaceYaml(model)
+              : `    - primitive: model/anthropic
       config:
         model: claude-sonnet-4-6`;
     return `name: ${stackName}
@@ -939,9 +981,9 @@ Options:
   --with-foundry    Also scaffold .foundry/ stack (harness-foundry runtime)
   --with-memory     Also scaffold memory-engineering tiers and budget
   --with-fleet      Also scaffold fleet-engineering registry and inbox
-  --model-provider  Implementer interface provider (default: anthropic; minimax, orcarouter, cheaperinference)
+  --model-provider  Implementer interface provider (default: anthropic; minimax, orcarouter, cheaperinference, nodecode)
   --region          MiniMax region when --model-provider minimax (global_en, cn_zh)
-  --model           Provider model when --model-provider minimax/orcarouter/cheaperinference (default: MiniMax-M3 / orcarouter/fusion / gpt-5.4-mini)
+  --model           Provider model when --model-provider minimax/orcarouter/cheaperinference/nodecode (default: MiniMax-M3 / orcarouter/fusion / gpt-5.4-mini / nodecode-cyber-v1)
   --dry-run         Print actions without copying
   -h, --help        This help
 
@@ -958,6 +1000,7 @@ Examples:
   npx @cobusgreyling/loop-init . -p ci-sweeper -t grok --with-foundry --model-provider minimax --region cn_zh --model MiniMax-M2.7
   npx @cobusgreyling/loop-init . -p ci-sweeper -t claude --with-foundry --model-provider orcarouter --model orcarouter/auto
   npx @cobusgreyling/loop-init . -p ci-sweeper -t claude --with-foundry --model-provider cheaperinference --model claude-sonnet-5
+  npx @cobusgreyling/loop-init . -p ci-sweeper -t claude --with-foundry --model-provider nodecode
   npx @cobusgreyling/loop-init . -p daily-triage -t opencode
   npx @cobusgreyling/loop-init . --with-memory
   npx @cobusgreyling/loop-init . --with-fleet
@@ -977,7 +1020,7 @@ Examples:
     console.error(`Unknown tool: ${tool}. Valid: ${validTools.join(', ')}`);
     process.exit(1);
   }
-  const validProviders: ModelProvider[] = ['anthropic', 'minimax', 'orcarouter', 'cheaperinference'];
+  const validProviders: ModelProvider[] = ['anthropic', 'minimax', 'orcarouter', 'cheaperinference', 'nodecode'];
   if (!validProviders.includes(modelProvider)) {
     console.error(`Unknown model provider: ${modelProvider}. Valid: ${validProviders.join(', ')}`);
     process.exit(1);
@@ -1012,6 +1055,18 @@ Examples:
         model = CHEAPERINFERENCE_DEFAULT_MODEL;
       } else {
         console.error(`Unknown model: ${model}. Valid: ${CHEAPERINFERENCE_MODEL_IDS.join(', ')}`);
+        process.exit(1);
+      }
+    }
+  }
+  if (modelProvider === 'nodecode') {
+    // `model` defaults to the MiniMax default; if the user did not pass
+    // `--model` explicitly, fall back to the Nodecode default instead.
+    if (!NODECODE_MODEL_IDS.includes(model)) {
+      if (model === MINIMAX_DEFAULT_MODEL) {
+        model = NODECODE_DEFAULT_MODEL;
+      } else {
+        console.error(`Unknown model: ${model}. Valid: ${NODECODE_MODEL_IDS.join(', ')}`);
         process.exit(1);
       }
     }

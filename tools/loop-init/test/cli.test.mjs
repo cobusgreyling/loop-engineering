@@ -554,6 +554,90 @@ test('loop-init --help documents --model-provider cheaperinference', async () =>
   assert.match(stdout, /cheaperinference/);
 });
 
+test('loop-init --with-foundry --model-provider nodecode emits Nodecode provider primitive', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'loop-init-foundry-nodecode-'));
+  try {
+    const { stdout } = await exec('node', [
+      CLI,
+      dir,
+      '--pattern',
+      'ci-sweeper',
+      '--tool',
+      'grok',
+      '--with-foundry',
+      '--model-provider',
+      'nodecode',
+    ]);
+    const stack = await readFile(path.join(dir, '.foundry', 'stack.yaml'), 'utf8');
+    assert.match(stack, /primitive: model\/nodecode/);
+    assert.match(stack, /model: nodecode-cyber-v1/);
+    assert.match(stack, /- id: nodecode-cyber-v1/);
+    assert.match(stack, /context_window: 1048576/);
+    assert.match(stack, /openai_base_url: https:\/\/api\.nodecode\.ai\/v1/);
+    assert.match(stack, /anthropic_base_url: https:\/\/api\.nodecode\.ai$/m);
+    assert.match(stack, /docs_root: https:\/\/nodecode\.ai\/docs\/cyber/);
+    assert.doesNotMatch(stack, /model\/anthropic/);
+    assert.doesNotMatch(stack, /model\/minimax/);
+    assert.doesNotMatch(stack, /model\/orcarouter/);
+    assert.doesNotMatch(stack, /model\/cheaperinference/);
+    assert.match(stdout, /preset: implementer/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('loop-init --with-foundry nodecode --model selects nodecode-cyber-v1 explicitly', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'loop-init-foundry-nodecode-model-'));
+  try {
+    await exec('node', [
+      CLI,
+      dir,
+      '--pattern',
+      'ci-sweeper',
+      '--tool',
+      'grok',
+      '--with-foundry',
+      '--model-provider',
+      'nodecode',
+      '--model',
+      'nodecode-cyber-v1',
+    ]);
+    const stack = await readFile(path.join(dir, '.foundry', 'stack.yaml'), 'utf8');
+    assert.match(stack, /primitive: model\/nodecode/);
+    assert.match(stack, /model: nodecode-cyber-v1/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('loop-init rejects unknown nodecode model', async () => {
+  await assert.rejects(
+    () =>
+      exec('node', [
+        CLI,
+        '.',
+        '--pattern',
+        'ci-sweeper',
+        '--tool',
+        'grok',
+        '--with-foundry',
+        '--model-provider',
+        'nodecode',
+        '--model',
+        'not-a-model',
+        '--dry-run',
+      ]),
+    (err) => err.stderr?.includes('Unknown model') || err.message?.includes('Unknown model'),
+  );
+});
+
+test('loop-init --help documents --model-provider nodecode', async () => {
+  const { stdout } = await exec('node', [CLI, '--help']);
+  assert.match(stdout, /--model-provider/);
+  assert.match(stdout, /nodecode/);
+  assert.match(stdout, /nodecode-cyber-v1/);
+});
+
 test('loop-init rejects unknown model provider', async () => {
   await assert.rejects(
     () =>
