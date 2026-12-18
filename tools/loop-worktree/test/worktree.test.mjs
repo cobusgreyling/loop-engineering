@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile, access } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm, writeFile, access } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
@@ -80,6 +80,26 @@ test('create fails cleanly outside a git repo', async () => {
       () => createWorktree({ root: dir, runId: 'x', pattern: 'ci-sweeper' }),
       /Not a git repository/,
     );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a subdirectory of a repo is not treated as a repo root', async () => {
+  const dir = await initRepo('loop-worktree-nested-');
+  const nested = path.join(dir, 'packages', 'app');
+  await mkdir(nested, { recursive: true });
+  try {
+    // `git rev-parse --is-inside-work-tree` is true here, but the manifest and
+    // `.loop-worktrees/` would land inside the nested folder while git creates
+    // the worktree at the top-level repo: creating from a subdirectory has to
+    // fail rather than split the two.
+    assert.equal(await isGitRepo(nested), false);
+    await assert.rejects(
+      () => createWorktree({ root: nested, runId: 'x', pattern: 'ci-sweeper' }),
+      /Not a git repository/,
+    );
+    assert.equal(await isGitRepo(dir), true, 'the repository root still passes');
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
