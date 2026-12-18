@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { checkGate, loadGateConfig, assertValidAction } from '../dist/gate.js';
+import { checkGate, loadGateConfig, assertValidAction, normalizePolicyPath } from '../dist/gate.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_GATE_YAML = path.resolve(__dirname, '../../../gate.yaml');
@@ -169,4 +169,43 @@ test("this repo's own gate.yaml denylist catches sensitive paths nested in a sub
     assert.equal(decision.allowed, false, `${p} should be denylisted, got: ${decision.reason}`);
     assert.equal(decision.trigger, 'denylist');
   }
+});
+
+// A safety gate is only as strong as the string it matches. `./secrets/prod.json`,
+// `docs/../secrets/prod.json` and `secrets\prod.json` all name the file git reports
+// as `secrets/prod.json`; before normalization only the last spelling hit the
+// denylist, so an agent that spelled the path differently cleared the gate.
+test('checkGate normalizes path spellings before matching the denylist', () => {
+  const spellings = [
+    './secrets/prod.json',
+    'docs/../secrets/prod.json',
+    'secrets\\prod.json',
+    'secrets//prod.json',
+    'secrets/prod.json/',
+  ];
+  for (const spelled of spellings) {
+    const decision = checkGate({ config: baseConfig, action: 'commit', paths: [spelled] });
+    assert.equal(decision.allowed, false, `${spelled} must hit the denylist, got: ${decision.reason}`);
+    assert.equal(decision.trigger, 'denylist');
+    assert.deepEqual(decision.matchedPaths, ['secrets/prod.json'], 'the report names the git-shaped path');
+  }
+});
+
+test('normalizePolicyPath keeps a path that leaves the repository visibly outside it', () => {
+  assert.equal(normalizePolicyPath('docs/../../etc/passwd'), '../etc/passwd');
+  assert.equal(normalizePolicyPath('.\\src\\index.ts'), 'src/index.ts');
+  assert.equal(normalizePolicyPath('././docs/x.md'), 'docs/x.md');
+  assert.equal(normalizePolicyPath('/'), '');
+});
+
+test('checkGate counts one file once when the same path is listed twice', () => {
+  const config = { version: 1, denylist: ['**/secrets/**'], maxFiles: 3 };
+  const repeated = checkGate({ config, action: 'commit', paths: ['a.js', 'a.js', 'a.js', 'a.js'] });
+  assert.equal(repeated.allowed, true, repeated.reason);
+  // Equivalent spellings of one file must not inflate the count either.
+  const spelledTwice = checkGate({ config, action: 'commit', paths: ['./a.js', 'a.js', 'docs/../a.js'] });
+  assert.equal(spelledTwice.allowed, true, spelledTwice.reason);
+  const fourRealFiles = checkGate({ config, action: 'commit', paths: ['a.js', 'b.js', 'c.js', 'd.js'] });
+  assert.equal(fourRealFiles.allowed, false);
+  assert.equal(fourRealFiles.trigger, 'file-count');
 });
