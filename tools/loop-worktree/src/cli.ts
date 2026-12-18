@@ -168,9 +168,16 @@ async function main(): Promise<number> {
       return 0;
     }
     case 'list': {
+      // `--status` is the same vocabulary cleanup and mark validate; an unknown
+      // value filtered everything out and printed "no worktrees tracked", which
+      // reads as an empty repo rather than as a rejected flag.
+      const statuses = flags.status ? parseStatuses(flags.status) : undefined;
+      if (statuses !== undefined && statuses.length > 1) {
+        throw new Error(`list takes one --status, not "${flags.status}". Use one of: ${VALID_STATUSES.join(', ')}.`);
+      }
       const entries = await listWorktrees({
         root: flags.root,
-        status: flags.status as WorktreeStatus | undefined,
+        status: statuses?.[0],
       });
       if (flags.json) {
         console.log(JSON.stringify(entries, null, 2));
