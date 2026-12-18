@@ -2,21 +2,34 @@
 import { checkGate, loadGateConfig, assertValidAction, } from './gate.js';
 function parseFlags(argv) {
     const flags = { help: false, gateFile: 'gate.yaml', json: false };
+    // An option whose value is missing used to swallow the next token: with
+    // `--action --paths a.ts`, "--paths" became the action and "a.ts" the next
+    // argv entry, which then failed as `Unknown flag "a.ts"`; and a trailing
+    // `--gate-file` left the path undefined, so the error read
+    // `Gate config not found: undefined.` Name the option instead.
+    const valueFor = (flag, index) => {
+        const value = argv[index + 1];
+        if (value === undefined || value.startsWith('-')) {
+            throw new Error(`${flag} requires a value.`);
+        }
+        return value;
+    };
     for (let i = 0; i < argv.length; i++) {
         const a = argv[i];
         if (a === '--help' || a === '-h')
             flags.help = true;
-        else if (a === '--action')
-            flags.action = argv[++i];
-        else if (a === '--paths') {
-            const value = argv[++i];
-            if (value === undefined || value.startsWith('--') || value === '-h') {
-                throw new Error('--paths requires a comma-separated list of file paths.');
-            }
-            flags.paths = value;
+        else if (a === '--action') {
+            flags.action = valueFor(a, i);
+            i++;
         }
-        else if (a === '--gate-file')
-            flags.gateFile = argv[++i];
+        else if (a === '--paths') {
+            flags.paths = valueFor(a, i);
+            i++;
+        }
+        else if (a === '--gate-file') {
+            flags.gateFile = valueFor(a, i);
+            i++;
+        }
         else if (a === '--json')
             flags.json = true;
         // A typo must not be ignored: "--gatefile strict.yaml" would otherwise fall back to
