@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "hsum": {
+      "command": "hsum",
+      "args": ["mcp"]
+    }
+  }
+}
