@@ -3,11 +3,31 @@ import { auditProject } from './auditor.js';
 import { formatHuman, formatJson, formatMarkdown } from './reporter.js';
 
 const args = process.argv.slice(2);
+
+// Collect the known options explicitly. Anything else that looks like a flag is
+// a typo (`--jsn`), and silently ignoring it produced human output where the
+// caller expected JSON. Only a bare `--` may precede a path.
+const KNOWN_FLAGS = ['--json', '--md', '--suggest', '--fix', '--help', '-h'];
+const unknownFlags = args.filter((a) => a.startsWith('-') && a !== '--' && !KNOWN_FLAGS.includes(a));
+
+if (unknownFlags.length > 0) {
+  console.error(`goal-audit: unknown option ${unknownFlags.join(', ')}`);
+  console.error(`Known options: ${KNOWN_FLAGS.join(', ')}. Run goal-audit --help for usage.`);
+  process.exit(1);
+}
+
 const target = args.find((a) => !a.startsWith('-')) || '.';
 const json = args.includes('--json');
 const md = args.includes('--md');
 const suggest = args.includes('--suggest') || args.includes('--fix');
 const help = args.includes('--help') || args.includes('-h');
+
+// --json and --md both choose the report body, so the second one used to win
+// without a word. Refuse the pair instead of printing one of the two.
+if (json && md) {
+  console.error('goal-audit: --json and --md are mutually exclusive; pick one output format.');
+  process.exit(1);
+}
 
 if (help) {
   console.log(`goal-audit — Goal Readiness Score CLI (G0–G3)
