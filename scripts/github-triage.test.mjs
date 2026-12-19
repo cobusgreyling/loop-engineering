@@ -15,6 +15,8 @@ import {
   sanitizeUntrusted,
   untrusted,
   MAX_UNTRUSTED_LENGTH,
+  ghJson,
+  isTransientGhError,
 } from './github-triage.mjs';
 
 const exec = promisify(execFile);
@@ -349,4 +351,87 @@ test('renderState: tells readers the spans are untrusted data', () => {
   const md = renderState({ high: [], watch: [], noise: [], score: 100, level: 'L3', date: '2026-09-28' });
   assert.match(md, /copied from GitHub and written by people outside this loop/);
   assert.match(md, /\(docs\/safety\.md#untrusted-input\)/);
+});
+
+function ghFailure(stderr) {
+  const err = new Error(`Command failed: gh pr list\n${stderr}`);
+  err.stderr = stderr;
+  err.code = 1;
+  return err;
+}
+
+test('isTransientGhError: GraphQL 502 is retryable, a missing token is not', () => {
+  assert.equal(
+    isTransientGhError(ghFailure('HTTP 502: 502 Bad Gateway (https://api.github.com/graphql)\n')),
+    true,
+  );
+  assert.equal(isTransientGhError(ghFailure('HTTP 503: Service Unavailable\n')), true);
+  assert.equal(
+    isTransientGhError(ghFailure('HTTP 403: API rate limit exceeded for user ID 1.\n')),
+    true,
+  );
+  assert.equal(
+    isTransientGhError(ghFailure('HTTP 403: Resource not accessible by integration\n')),
+    false,
+  );
+  assert.equal(isTransientGhError(ghFailure('HTTP 401: Bad credentials\n')), false);
+});
+
+test('ghJson: retries a GraphQL 502 and returns the next successful payload', async () => {
+  const calls = [];
+  const waits = [];
+  const result = await ghJson(['pr', 'list'], {
+    execFile: async () => {
+      calls.push('call');
+      if (calls.length === 1) {
+        throw ghFailure('HTTP 502: 502 Bad Gateway (https://api.github.com/graphql)\n');
+      }
+      return { stdout: '[{"number":1}]' };
+    },
+    sleep: async (ms) => {
+      waits.push(ms);
+    },
+  });
+  assert.deepEqual(result, [{ number: 1 }]);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(waits, [1000]);
+});
+
+test('ghJson: does not retry a non-transient gh failure', async () => {
+  let calls = 0;
+  await assert.rejects(
+    () =>
+      ghJson(['pr', 'list'], {
+        execFile: async () => {
+          calls += 1;
+          throw ghFailure('HTTP 401: Bad credentials\n');
+        },
+        sleep: async () => {
+          throw new Error('sleep should not run');
+        },
+      }),
+    /Bad credentials/,
+  );
+  assert.equal(calls, 1);
+});
+
+test('ghJson: gives up after the retry budget and keeps the last error', async () => {
+  let calls = 0;
+  const waits = [];
+  await assert.rejects(
+    () =>
+      ghJson(['issue', 'list'], {
+        attempts: 3,
+        execFile: async () => {
+          calls += 1;
+          throw ghFailure('HTTP 502: 502 Bad Gateway (https://api.github.com/graphql)\n');
+        },
+        sleep: async (ms) => {
+          waits.push(ms);
+        },
+      }),
+    /502 Bad Gateway/,
+  );
+  assert.equal(calls, 3);
+  assert.deepEqual(waits, [1000, 2000]);
 });
