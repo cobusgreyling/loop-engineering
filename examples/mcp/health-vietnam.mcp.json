@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "health-vietnam": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote@0.14.3",
+        "https://healthvietnam.com/mcp",
+        "--transport",
+        "http-only",
+        "--header",
+        "User-Agent:loop-engineering/health-vietnam-example"
+      ]
+    }
+  }
+}
