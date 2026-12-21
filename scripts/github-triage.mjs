@@ -6,6 +6,10 @@
  *   node scripts/github-triage.mjs --score 100 --level L3 --out-md STATE.md
  *
  * Tests pass fixture JSON via --prs-json / --issues-json (no network).
+ *
+ * Live `gh` calls retry GitHub's transient GraphQL/API failures (502 and
+ * friends). The weekday run on 2026-12-17 died on a single HTTP 502 from
+ * `gh pr list`, before STATE.md was written.
  */
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -263,9 +267,55 @@ Run log: Updated by \`.github/workflows/daily-triage.yml\` via \`scripts/github-
 `;
 }
 
-async function ghJson(args) {
-  const { stdout } = await exec('gh', args, { maxBuffer: 10 * 1024 * 1024 });
-  return JSON.parse(stdout);
+const GH_ATTEMPTS = 4;
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function errorText(err) {
+  return [err?.stderr, err?.stdout, err?.message, err?.code]
+    .map((part) => (part == null ? '' : String(part)))
+    .join('\n');
+}
+
+/**
+ * GitHub GraphQL and the REST API occasionally answer 502/503/504, and `gh`
+ * surfaces that as a non-zero exit. Those are worth retrying. Auth failures,
+ * missing repos, and a plain 403 are not.
+ */
+export function isTransientGhError(err) {
+  const text = errorText(err);
+  if (/HTTP 403\b/.test(text) && /rate limit|secondary rate|abuse detection/i.test(text)) {
+    return true;
+  }
+  return /HTTP (408|429|500|502|503|504)\b|Bad Gateway|Service Unavailable|Gateway Timeout|Something went wrong while executing your query|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|network timeout/i.test(
+    text,
+  );
+}
+
+export async function ghJson(args, options = {}) {
+  const attempts = options.attempts ?? GH_ATTEMPTS;
+  const wait = options.sleep ?? sleep;
+  const run = options.execFile ?? exec;
+  let lastError;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      const { stdout } = await run('gh', args, { maxBuffer: 10 * 1024 * 1024 });
+      return JSON.parse(String(stdout));
+    } catch (err) {
+      lastError = err;
+      const retry = attempt < attempts && isTransientGhError(err);
+      if (!retry) throw err;
+      const delayMs = Math.min(8000, 1000 * 2 ** (attempt - 1));
+      const detail = String(err?.stderr || err?.message || err).trim().split('\n')[0];
+      console.error(
+        `github-triage: transient gh failure (attempt ${attempt}/${attempts}): ${detail}; retrying in ${delayMs}ms`,
+      );
+      await wait(delayMs);
+    }
+  }
+  throw lastError;
 }
 
 async function loadList(pathOrEmpty, fetcher) {
