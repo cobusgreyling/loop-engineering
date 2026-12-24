@@ -201,7 +201,7 @@ const MARTLLM_MODELS = [
     { id: 'deepseek/deepseek-v4-pro', contextWindow: 1_000_000, notes: 'DeepSeek' },
     { id: 'anthropic/claude-opus-4.6', contextWindow: 1_000_000, notes: 'Anthropic' },
     { id: 'anthropic/claude-sonnet-4.6', contextWindow: 1_000_000, notes: 'Anthropic' },
-    { id: 'google/gemini-3.1-pro', contextWindow: 1_048_576, notes: 'Google' },
+    { id: 'google/gemini-3.1-pro-preview', contextWindow: 1_000_000, notes: 'Google' },
     { id: 'z-ai/glm-5.3', contextWindow: 1_000_000, notes: 'Z.ai' },
 ];
 const MARTLLM_MODEL_IDS = MARTLLM_MODELS.map((m) => m.id);
