@@ -574,7 +574,8 @@ test('loop-init --with-foundry --model-provider martllm emits MartLLM provider p
     assert.match(stack, /model: deepseek\/deepseek-v4\.1-flash/);
     // model options table
     assert.match(stack, /- id: deepseek\/deepseek-v4-pro/);
-    assert.match(stack, /- id: anthropic\/claude-sonnet-4\.6/);
+    assert.match(stack, /- id: moonshotai\/kimi-k2\.6/);
+    assert.doesNotMatch(stack, /- id: anthropic\//);
     assert.match(stack, /- id: google\/gemini-3\.1-pro/);
     assert.match(stack, /- id: z-ai\/glm-5\.3/);
     // OpenAI- and Anthropic-compatible endpoints plus MCP on the same gateway
@@ -604,13 +605,13 @@ test('loop-init --with-foundry martllm --model selects a different model', async
       '--model-provider',
       'martllm',
       '--model',
-      'anthropic/claude-sonnet-4.6',
+      'z-ai/glm-5.3',
     ]);
     const stack = await readFile(path.join(dir, '.foundry', 'stack.yaml'), 'utf8');
-    assert.match(stack, /model: anthropic\/claude-sonnet-4\.6/);
+    assert.match(stack, /model: z-ai\/glm-5\.3/);
     // all model options remain available in config
     assert.match(stack, /- id: deepseek\/deepseek-v4\.1-flash/);
-    assert.match(stack, /- id: anthropic\/claude-opus-4\.6/);
+    assert.match(stack, /- id: moonshotai\/kimi-k2\.6/);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

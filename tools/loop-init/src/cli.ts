@@ -278,8 +278,7 @@ const MARTLLM_BASE_URL = 'https://api.martllm.com';
 const MARTLLM_MODELS = [
   { id: 'deepseek/deepseek-v4.1-flash', contextWindow: 1_048_576, notes: 'DeepSeek' },
   { id: 'deepseek/deepseek-v4-pro', contextWindow: 1_000_000, notes: 'DeepSeek' },
-  { id: 'anthropic/claude-opus-4.6', contextWindow: 1_000_000, notes: 'Anthropic' },
-  { id: 'anthropic/claude-sonnet-4.6', contextWindow: 1_000_000, notes: 'Anthropic' },
+  { id: 'moonshotai/kimi-k2.6', contextWindow: 256_000, notes: 'Moonshot AI' },
   { id: 'google/gemini-3.1-pro-preview', contextWindow: 1_000_000, notes: 'Google' },
   { id: 'z-ai/glm-5.3', contextWindow: 1_000_000, notes: 'Z.ai' },
 ];
@@ -1002,7 +1001,7 @@ Examples:
   npx @cobusgreyling/loop-init . -p ci-sweeper -t grok --with-foundry --model-provider minimax --region cn_zh --model MiniMax-M2.7
   npx @cobusgreyling/loop-init . -p ci-sweeper -t claude --with-foundry --model-provider orcarouter --model orcarouter/auto
   npx @cobusgreyling/loop-init . -p ci-sweeper -t claude --with-foundry --model-provider cheaperinference --model claude-sonnet-5
-  npx @cobusgreyling/loop-init . -p ci-sweeper -t claude --with-foundry --model-provider martllm --model anthropic/claude-sonnet-4.6
+  npx @cobusgreyling/loop-init . -p ci-sweeper -t claude --with-foundry --model-provider martllm --model z-ai/glm-5.3
   npx @cobusgreyling/loop-init . -p daily-triage -t opencode
   npx @cobusgreyling/loop-init . --with-memory
   npx @cobusgreyling/loop-init . --with-fleet
