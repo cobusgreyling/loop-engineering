@@ -3,14 +3,66 @@ import { auditProject } from './auditor.js';
 import { printContributorCta } from './contributor-cta.js';
 import { formatBadge, formatHuman, formatJson, formatMarkdown } from './reporter.js';
 import { autoFixProject } from './autofixer.js';
-const args = process.argv.slice(2);
-const target = args.find((a) => !a.startsWith('-')) || '.';
+// Every option this CLI reads. A misspelled flag (`--jsn` for `--json`) used
+// to be ignored: the human report printed while the caller parsed it as JSON.
+const KNOWN_FLAGS = new Set([
+    '--json',
+    '--md',
+    '--suggest',
+    '--fix',
+    '--auto-fix',
+    '--badge',
+    '--help',
+    '-h',
+]);
+const rawArgs = process.argv.slice(2);
+const unknownFlags = [];
+const positional = [];
+let explicitTargetsOnly = false;
+for (const arg of rawArgs) {
+    if (explicitTargetsOnly) {
+        positional.push(arg);
+    }
+    else if (arg === '--') {
+        explicitTargetsOnly = true;
+    }
+    else if (arg.startsWith('-') && arg !== '-') {
+        if (!KNOWN_FLAGS.has(arg))
+            unknownFlags.push(arg);
+    }
+    else {
+        positional.push(arg);
+    }
+}
+if (unknownFlags.length > 0) {
+    console.error(`loop-audit: unknown option ${unknownFlags.join(', ')}`);
+    console.error(`Known options: ${[...KNOWN_FLAGS].join(', ')}. Run loop-audit --help for usage.`);
+    process.exit(1);
+}
+if (positional.length > 1) {
+    console.error(`loop-audit: unexpected extra argument ${positional.slice(1).map((a) => `"${a}"`).join(', ')}`);
+    console.error('loop-audit audits one target path at a time.');
+    process.exit(1);
+}
+const args = rawArgs;
+const target = positional[0] || '.';
 const json = args.includes('--json');
 const md = args.includes('--md');
 const suggest = args.includes('--suggest') || args.includes('--fix');
 const autoFix = args.includes('--auto-fix');
 const badge = args.includes('--badge');
 const help = args.includes('--help') || args.includes('-h');
+// --json, --md and --badge each pick a different document; with more than one
+// the first branch silently won and the caller got a format it did not ask for.
+const outputFlags = [
+    json ? '--json' : '',
+    md ? '--md' : '',
+    badge ? '--badge' : '',
+].filter(Boolean);
+if (outputFlags.length > 1) {
+    console.error(`loop-audit: ${outputFlags.join(' and ')} select different outputs; pick one.`);
+    process.exit(1);
+}
 if (help) {
     console.log(`loop-audit — Loop Readiness Score CLI (v1.7+)
 
