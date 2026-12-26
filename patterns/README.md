@@ -22,6 +22,7 @@ Each pattern answers:
 | Dependency Sweeper | 6h–1d | Medium | [dependency-sweeper.md](./dependency-sweeper.md) |
 | Changelog Drafter | 1d | Low | [changelog-drafter.md](./changelog-drafter.md) |
 | Thin Loop | event + 1d | Low | [thin-loop.md](./thin-loop.md) |
+| Ship and Watch | 15m–1h | Medium | [ship-and-watch.md](./ship-and-watch.md) |
 
 Machine-readable index: [registry.yaml](./registry.yaml)
 
