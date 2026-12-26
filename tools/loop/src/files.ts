@@ -80,7 +80,19 @@ export function extractPatternsFromLoop(loopContent: string | null): string[] {
     'post-merge-cleanup',
     'changelog-drafter',
     'issue-triage',
+    'thin-loop',
   ];
+  // loop-init writes an explicit `- **Pattern:** <id>` line. Trust it over
+  // prose mentions: a thin-loop LOOP.md says "graduate to Daily Triage", which
+  // the substring scan below used to report as the repo's pattern.
+  const declaredLine = /^\s*[-*]?\s*\*\*Pattern:\*\*\s*(.+)$/im.exec(loopContent)?.[1];
+  if (declaredLine) {
+    const declared = declaredLine
+      .split(/[,\s]+/)
+      .map((token) => token.replace(/[`*.]/g, '').toLowerCase())
+      .filter((token) => known.includes(token));
+    if (declared.length > 0) return [...new Set(declared)];
+  }
   for (const p of known) {
     if (loopContent.toLowerCase().includes(p.replace(/-/g, ' ')) || loopContent.includes(p)) {
       patterns.add(p);
