@@ -65,8 +65,18 @@ async function git(args: string[], cwd: string): Promise<string> {
 
 export async function isGitRepo(cwd: string): Promise<boolean> {
   try {
-    const out = await git(['rev-parse', '--is-inside-work-tree'], cwd);
-    return out === 'true';
+    // `--is-inside-work-tree` is true for any directory nested anywhere under a
+    // repository, so a plain folder inside someone's home checkout (or a temp
+    // dir under a repo) is mistaken for a repo root. This tool writes its
+    // manifest and `.loop-worktrees/` relative to `root`, so `root` must be the
+    // repository top-level, not just somewhere inside one.
+    const out = await git(['rev-parse', '--show-toplevel'], cwd);
+    if (!out) return false;
+    const top = path.resolve(out);
+    const dir = path.resolve(cwd);
+    return process.platform === 'win32'
+      ? top.toLowerCase() === dir.toLowerCase()
+      : top === dir;
   } catch {
     return false;
   }
