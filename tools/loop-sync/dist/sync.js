@@ -93,14 +93,17 @@ function extractLoopPatterns(loopContent) {
  * Extract state file references from LOOP.md
  */
 function extractStateFiles(loopContent) {
-    const stateFiles = [];
-    // Look for STATE.md or other state file references
-    const stateRegex = /(?:state[s]?[\s]*[:=][\s]*|update[\s]+)([\w\-]+\.md)/gi;
+    const stateFiles = new Set();
+    // Any standalone markdown file named in LOOP.md is a state-file reference,
+    // whether it is written as "State: STATE.md", "update LOOP.md", a list entry
+    // ("- STATE.md") or inline code. The callers compare these names against the
+    // state files on disk.
+    const stateRegex = /(?:^|[^\w./\\-])([\w-]+\.md)(?!\.[A-Za-z0-9])(?![\w-])/gim;
     let match;
     while ((match = stateRegex.exec(loopContent)) !== null) {
-        stateFiles.push(match[1]);
+        stateFiles.add(match[1]);
     }
-    return stateFiles;
+    return [...stateFiles];
 }
 /**
  * Compare two markdown files for consistency
