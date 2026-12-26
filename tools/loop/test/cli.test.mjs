@@ -117,3 +117,70 @@ test('loop doctor on empty temp dir is blocked', async () => {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+async function runWizardInEmptyDir(args) {
+  const { mkdtemp, rm, readdir } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const dir = await mkdtemp(path.join(tmpdir(), 'loop-wizard-flags-'));
+  try {
+    const result = await run(['wizard', ...args], { cwd: dir, allowNonZero: true });
+    const entries = await readdir(dir);
+    return { ...result, entries };
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+test('loop wizard rejects a missing option value without scaffolding', async () => {
+  for (const flag of ['--pattern', '-p', '--tool', '-t']) {
+    const { stderr, code, entries } = await runWizardInEmptyDir([flag]);
+    assert.notEqual(code, 0, `${flag} without a value must fail`);
+    assert.match(stderr, new RegExp(`${flag} requires a value`));
+    assert.deepEqual(entries, [], `${flag} without a value must not scaffold`);
+  }
+});
+
+test('loop wizard does not swallow the next option as a value', async () => {
+  // Before: --pattern took "--tool" as its pattern id (it matches [a-z0-9-]+),
+  // then "claude" became the target, so a typo scaffolded a directory named claude.
+  const { stderr, code, entries } = await runWizardInEmptyDir(['--pattern', '--tool', 'claude']);
+  assert.equal(code, 1);
+  assert.match(stderr, /loop wizard: Option --pattern requires a value/);
+  assert.deepEqual(entries, []);
+});
+
+test('loop wizard rejects an unknown option', async () => {
+  const { stderr, code, entries } = await runWizardInEmptyDir(['--yes', '--patern', 'daily-triage']);
+  assert.equal(code, 1);
+  assert.match(stderr, /Unknown option: --patern/);
+  assert.deepEqual(entries, [], 'a misspelled option must not fall back to the default plan');
+});
+
+test('loop wizard rejects an unknown tool instead of silently using claude', async () => {
+  const { stderr, code, entries } = await runWizardInEmptyDir(['--pattern', 'daily-triage', '--tool', 'claud']);
+  assert.equal(code, 1);
+  assert.match(stderr, /Invalid tool: claud \(expected one of grok, claude, codex, opencode\)/);
+  assert.deepEqual(entries, [], 'an invalid tool must not scaffold with the claude fallback');
+});
+
+test('loop wizard rejects a malformed pattern instead of falling back to daily-triage', async () => {
+  const { stderr, code, entries } = await runWizardInEmptyDir(['--pattern', 'daily triage!']);
+  assert.equal(code, 1);
+  assert.match(stderr, /Invalid pattern: daily triage!/);
+  assert.deepEqual(entries, []);
+});
+
+test('loop wizard --help prints wizard usage and exits 0', async () => {
+  const { stdout, code, entries } = await runWizardInEmptyDir(['--help']);
+  assert.equal(code, 0);
+  assert.match(stdout, /loop wizard \[target\]/);
+  assert.match(stdout, /--pattern <id>/);
+  assert.deepEqual(entries, []);
+});
+
+test('loop wizard --yes still scaffolds with valid options', async () => {
+  const { stdout, code, entries } = await runWizardInEmptyDir(['--yes', '--pattern', 'daily-triage', '--tool', 'claude']);
+  assert.ok(code === 0 || code === 1 || code === 2, `unexpected exit ${code}`);
+  assert.match(stdout, /→ loop init \. --pattern daily-triage --tool claude/);
+  assert.ok(entries.length > 0, 'valid options must still run loop-init');
+});
