@@ -22,21 +22,45 @@ export interface MetricsDashboard {
   avgDurationS: number;
 }
 
-export async function parseLogFile(filePath: string): Promise<RunEntry[]> {
+export interface LogScan {
+  entries: RunEntry[];
+  /** `<!-- Loop appends below this line -->` was found; without it nothing is read. */
+  sawAppendMarker: boolean;
+  /** JSON-shaped lines that sit before the marker, i.e. runs this tool cannot see. */
+  entriesBeforeMarker: number;
+}
+
+export async function scanLogFile(filePath: string): Promise<LogScan> {
   const content = await readFile(filePath, 'utf8');
   const lines = content.split('\n');
   const entries: RunEntry[] = [];
   let inLogSection = false;
+  let entriesBeforeMarker = 0;
 
   for (const line of lines) {
     if (line.includes('<!-- Loop appends below this line -->')) {
       inLogSection = true;
       continue;
     }
-    if (!inLogSection || line.trim() === '') continue;
+    const trimmed = line.trim();
+    if (!inLogSection) {
+      // A run log can lose its marker (an archived copy, a hand-edited file, a
+      // generator that never wrote it). Those lines are still runs; counting them
+      // here lets the CLI say so instead of printing a confident "Total Runs: 0".
+      if (trimmed.startsWith('{')) {
+        try {
+          const entry = JSON.parse(trimmed);
+          if (entry.run_id && entry.pattern) entriesBeforeMarker += 1;
+        } catch {
+          // Not a run line either way.
+        }
+      }
+      continue;
+    }
+    if (trimmed === '') continue;
 
     try {
-      const entry = JSON.parse(line.trim());
+      const entry = JSON.parse(trimmed);
       if (entry.run_id && entry.pattern) {
         entries.push(entry as RunEntry);
       }
@@ -45,7 +69,11 @@ export async function parseLogFile(filePath: string): Promise<RunEntry[]> {
     }
   }
 
-  return entries;
+  return { entries, sawAppendMarker: inLogSection, entriesBeforeMarker };
+}
+
+export async function parseLogFile(filePath: string): Promise<RunEntry[]> {
+  return (await scanLogFile(filePath)).entries;
 }
 
 export function filterEntries(entries: RunEntry[], pattern?: string, days?: number): RunEntry[] {
