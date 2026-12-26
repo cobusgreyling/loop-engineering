@@ -96,6 +96,32 @@ test('cli validates --similarity-threshold for --prune too', () => {
   assert.match(r.stderr, /If you meant 85%, use 0\.85/);
 });
 
+// Two failures whose action and error differ in one noun: ~0.73 Jaccard, so a
+// 0.5 threshold must merge them and the 0.85 default must keep them apart.
+const twoSimilarErrors = JSON.stringify({
+  goal: 'fix flaky worker',
+  attempts: [
+    { iteration: 1, action: 'restart worker alpha', outcome: 'failure', error: 'connection timeout in worker alpha' },
+    { iteration: 2, action: 'restart worker beta', outcome: 'failure', error: 'connection timeout in worker beta' },
+  ],
+});
+
+test('cli --summary groups errors at the requested --similarity-threshold', () => {
+  const loose = runCli(['--summary', '--json', '--similarity-threshold', '0.5'], twoSimilarErrors);
+  assert.equal(loose.status, 0, loose.stderr);
+  assert.equal(JSON.parse(loose.stdout).distinctErrors.length, 1);
+
+  const strict = runCli(['--summary', '--json'], twoSimilarErrors);
+  assert.equal(JSON.parse(strict.stdout).distinctErrors.length, 2);
+});
+
+test('cli --status groups errors at the same threshold its breaker uses', () => {
+  const r = runCli(['--status', '--similarity-threshold', '0.5'], twoSimilarErrors);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /\(2×\) connection timeout in worker alpha/);
+  assert.doesNotMatch(r.stdout, /connection timeout in worker beta/);
+});
+
 test('cli rejects missing numeric flag values', () => {
   const r = runCli(['--check', '--stagnation']);
   assert.equal(r.status, 1);
