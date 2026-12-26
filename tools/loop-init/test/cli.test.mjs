@@ -142,6 +142,33 @@ test('loop-init rejects unknown tool', async () => {
   );
 });
 
+test('loop-init rejects an unknown option before scaffolding', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'loop-init-unknown-flag-'));
+  try {
+    await assert.rejects(
+      () => exec('node', [CLI, dir, '--dryrun']),
+      (err) => err.stderr?.includes('Unknown option: --dryrun') || err.message?.includes('Unknown option: --dryrun'),
+    );
+    await assert.rejects(() => access(path.join(dir, 'LOOP.md')));
+    await assert.rejects(() => access(path.join(dir, 'STATE.md')));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('loop-init names the option when a value is missing', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'loop-init-missing-value-'));
+  try {
+    await assert.rejects(
+      () => exec('node', [CLI, dir, '--pattern']),
+      (err) => err.stderr?.includes('Option --pattern requires a value') || err.message?.includes('Option --pattern requires a value'),
+    );
+    await assert.rejects(() => access(path.join(dir, 'LOOP.md')));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('loop-init scaffolds daily-triage for opencode', async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'loop-init-opencode-'));
   try {
