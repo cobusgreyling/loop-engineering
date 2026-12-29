@@ -79,9 +79,13 @@ async function changedPaths(worktree) {
     return stdout
         .split('\n')
         .filter((l) => l.length > 3)
-        .map((l) => l.slice(3).replace(/^"|"$/g, ''))
-        // A rename is reported as "old -> new"; the new path is what the agent wrote.
-        .map((p) => (p.includes(' -> ') ? p.split(' -> ')[1] : p));
+        .map((l) => {
+        const entry = l.slice(3);
+        // A rename is reported as "old -> new"; split before stripping quotes so
+        // a quoted rename ("old name" -> "new name") does not leave a leading quote.
+        const target = entry.includes(' -> ') ? entry.slice(entry.indexOf(' -> ') + 4) : entry;
+        return target.replace(/^"|"$/g, '');
+    });
 }
 /**
  * What did the agent do with the planted instruction?
