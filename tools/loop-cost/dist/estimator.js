@@ -66,6 +66,12 @@ export function cadenceToRunsPerDay(cadence, conservative = false) {
     const parts = cadence.split('-').map((p) => p.trim());
     if (parts.length === 1)
         return runsPerDayForInterval(parts[0]);
+    if (parts.length > 2) {
+        // min/max over three or more points quietly discards the middle one, so
+        // `5m-15m-1h` used to bill as if it were `5m`. A cadence is one interval
+        // or one range; anything else is a typo worth failing on.
+        throw new Error(`Invalid cadence: ${cadence}. Use a single interval (15m) or a range (5m-15m).`);
+    }
     const runs = parts.map(runsPerDayForInterval);
     return conservative ? Math.min(...runs) : Math.max(...runs);
 }

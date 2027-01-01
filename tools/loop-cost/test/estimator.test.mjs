@@ -56,6 +56,14 @@ test('cadenceToRunsPerDay: multi-day ranges retain fractional rates', () => {
   assert.equal(cadenceToRunsPerDay('7d-2d', true), 1 / 7);
 });
 
+test('cadenceToRunsPerDay rejects three-part cadences instead of dropping one', () => {
+  // `5m-15m-1h` used to resolve to max(288, 96, 24) = 288 with no warning, so a
+  // typo billed as if the loop ran every 5 minutes.
+  assert.throws(() => cadenceToRunsPerDay('5m-15m-1h'), /single interval .* or a range/);
+  assert.throws(() => cadenceToRunsPerDay('1d-2h-30m', true), /Invalid cadence/);
+  assert.equal(cadenceToRunsPerDay('5m-15m'), 288, 'a two-part range still works');
+});
+
 test('estimateCost: multi-day cadence amortizes every daily scenario without changing per-run cost', () => {
   const r = estimateCost({
     pattern: { ...CI_SWEEPER, cost: { ...CI_SWEEPER.cost, stable_fraction: 0.5 } },
