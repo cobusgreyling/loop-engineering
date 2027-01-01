@@ -156,6 +156,28 @@ patterns:
       suggested_daily_cap: 80000
       early_exit_required: false
 
+  - id: ship-and-watch
+    name: Ship and Watch
+    file: ship-and-watch.md
+    goal: Deploy an app through the Floo MCP server, then loop on Floo logs and health, redeploying minimal fixes
+    cadence: 15m-1h
+    risk: medium
+    tools: [grok, claude-code, codex, openclaw, opencode]
+    skills: [floo-deploy, log-triage, minimal-fix, loop-verifier]
+    state: ship-and-watch-state.md
+    phases: [deploy, verify-deploy, watch-logs, fix, redeploy, escalate]
+    human_gates: [auth, payments, secrets, database-schema, max-fix-attempts]
+    starter: starters/ship-and-watch
+    week_one_mode: L1
+    token_cost: medium
+    cost:
+      tokens_noop: 4000
+      tokens_report: 40000
+      tokens_action: 150000
+      stable_fraction: 0.35
+      suggested_daily_cap: 500000
+      early_exit_required: true
+
   - id: thin-loop
     name: Thin Loop
     file: thin-loop.md
