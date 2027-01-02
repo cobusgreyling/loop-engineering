@@ -81,6 +81,22 @@ describe('runSync', () => {
     const report = await runSync({ targetDir: testDir, ...baseOpts });
     assert.ok(report.suggestions.length > 0);
   });
+
+  test('recognizes STATE.md listed under State Files', async () => {
+    const report = await runSync({ targetDir: testDir, ...baseOpts });
+    const loopIssue = report.issues.find((i) => i.file === 'LOOP.md');
+    assert.equal(loopIssue, undefined);
+  });
+
+  test('recognizes a state file named in prose', async () => {
+    await writeFile(
+      path.join(testDir, 'LOOP.md'),
+      `# Loop Configuration\n\n## Patterns\n- daily-triage\n\nKeep the run ledger in STATE.md.\n`,
+    );
+    const report = await runSync({ targetDir: testDir, ...baseOpts });
+    const loopIssue = report.issues.find((i) => i.file === 'LOOP.md');
+    assert.equal(loopIssue, undefined);
+  });
 });
 
 describe('runSync auto-fix', () => {
@@ -153,6 +169,17 @@ describe('runSync auto-fix', () => {
     const issue = report.issues.find((i) => i.file === 'LOOP.md' && i.type === 'inconsistent');
     assert.equal(issue.severity, 'info');
     assert.match(issue.message, /appended a reference/i);
+  });
+
+  test('does not append a STATE.md reference when LOOP.md already lists it', async () => {
+    await writeFile(path.join(fixDir, 'STATE.md'), '# Loop State\n');
+    const loopContent = `# Loop Configuration\n\n## Patterns\n- daily-triage\n\n## State Files\n- STATE.md\n`;
+    await writeFile(path.join(fixDir, 'LOOP.md'), loopContent);
+
+    const report = await runSync({ targetDir: fixDir, autoFix: true, dryRun: false, verbose: false });
+
+    assert.equal(await readFile(path.join(fixDir, 'LOOP.md'), 'utf8'), loopContent);
+    assert.equal(report.issues.find((i) => i.file === 'LOOP.md'), undefined);
   });
 });
 
