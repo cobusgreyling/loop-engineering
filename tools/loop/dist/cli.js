@@ -6,7 +6,7 @@
 import { runTool } from './pass-through.js';
 import { runDoctor, formatDoctorHuman } from './doctor.js';
 import { runStatus, formatStatusHuman } from './status.js';
-import { defaultPlan, executePlan, printNonInteractiveHelp, resolvePattern, resolveTool, runInteractiveWizard, } from './wizard.js';
+import { TOOLS, defaultPlan, executePlan, printNonInteractiveHelp, resolvePattern, runInteractiveWizard, } from './wizard.js';
 const VERSION = '0.2.0';
 const PASS_THROUGH = new Set([
     'init',
@@ -92,29 +92,81 @@ async function cmdBadge(args) {
     const target = args.find((a) => !a.startsWith('-')) || '.';
     return runTool('audit', [target, '--badge']);
 }
-async function cmdWizard(args) {
-    const yes = args.includes('--yes') || args.includes('-y');
-    const interactive = args.includes('--interactive') || args.includes('-i');
-    // Allow: loop wizard -p daily-triage -t claude .
+function printWizardHelp() {
+    console.log(`loop wizard [target] [options]
+
+Guided scaffold (loop-init) followed by loop doctor.
+
+Options:
+  -p, --pattern <id>   Pattern id (e.g. daily-triage, thin-loop)
+  -t, --tool <tool>    Coding agent: ${TOOLS.join(' | ')}
+  --with-foundry       Pass --with-foundry to loop-init
+  -y, --yes            Scaffold without asking
+  -i, --interactive    Ask for pattern / tool / target (TTY only)
+`);
+}
+function parseWizardArgs(args) {
     let plan = defaultPlan();
+    let yes = false;
+    let interactive = false;
     for (let i = 0; i < args.length; i++) {
         const a = args[i];
-        if (a === '--pattern' || a === '-p')
-            plan.pattern = resolvePattern(args[++i] ?? '');
-        else if (a === '--tool' || a === '-t')
-            plan.tool = resolveTool(args[++i] ?? '');
+        if (a === '--pattern' || a === '-p') {
+            const value = args[++i];
+            if (value === undefined || value.startsWith('-')) {
+                throw new Error(`Option ${a} requires a value`);
+            }
+            const pattern = value.trim().toLowerCase();
+            if (!/^[a-z0-9-]+$/.test(pattern)) {
+                throw new Error(`Invalid pattern: ${value} (expected a kebab-case pattern id like daily-triage)`);
+            }
+            plan.pattern = resolvePattern(pattern);
+        }
+        else if (a === '--tool' || a === '-t') {
+            const value = args[++i];
+            if (value === undefined || value.startsWith('-')) {
+                throw new Error(`Option ${a} requires a value`);
+            }
+            const tool = value.trim().toLowerCase();
+            if (!TOOLS.includes(tool)) {
+                throw new Error(`Invalid tool: ${value} (expected one of ${TOOLS.join(', ')})`);
+            }
+            plan.tool = tool;
+        }
         else if (a === '--with-foundry')
             plan.withFoundry = true;
-        else if (a === '--yes' || a === '-y' || a === '--interactive' || a === '-i')
-            continue;
-        else if (!a.startsWith('-'))
+        else if (a === '--yes' || a === '-y')
+            yes = true;
+        else if (a === '--interactive' || a === '-i')
+            interactive = true;
+        else if (a === '--help' || a === '-h')
+            return { plan, yes, interactive, help: true };
+        else if (a.startsWith('-'))
+            throw new Error(`Unknown option: ${a}`);
+        else
             plan.target = a;
     }
-    if (interactive && process.stdin.isTTY) {
+    return { plan, yes, interactive, help: false };
+}
+async function cmdWizard(args) {
+    let parsed;
+    try {
+        parsed = parseWizardArgs(args);
+    }
+    catch (err) {
+        console.error(`loop wizard: ${err instanceof Error ? err.message : err}`);
+        return 1;
+    }
+    if (parsed.help) {
+        printWizardHelp();
+        return 0;
+    }
+    let plan = parsed.plan;
+    if (parsed.interactive && process.stdin.isTTY) {
         plan = await runInteractiveWizard();
         return executePlan(plan);
     }
-    if (yes || args.some((a) => a === '--pattern' || a === '-p')) {
+    if (parsed.yes || args.some((a) => a === '--pattern' || a === '-p')) {
         return executePlan(plan);
     }
     printNonInteractiveHelp();
