@@ -24,13 +24,32 @@ function parseArgs(argv) {
             verbose = true;
         else if (a === '--json')
             json = true;
-        else if (!a.startsWith('-'))
+        // A typo used to fall through here and be dropped: "--auto-fx" scaffolded
+        // nothing while the run still printed a normal report. loop-gate and
+        // loop-context already refuse unknown flags for the same reason.
+        else if (a.startsWith('-'))
+            throw new Error(`Unknown flag "${a}". Run loop-sync --help for the accepted flags.`);
+        else
             targetDir = a;
+    }
+    // `--dry-run` is documented as "with --auto-fix"; on its own nothing is written
+    // anyway, so accepting it silently tells the caller their preview ran.
+    if (dryRun && !autoFix) {
+        throw new Error('--dry-run only applies with --auto-fix; pass both to preview what --auto-fix would change.');
     }
     return { targetDir, autoFix, dryRun, verbose, help, json };
 }
 async function main() {
-    const args = parseArgs(process.argv.slice(2));
+    // Parsing sits inside the same guard as the work below: a rejected flag is a
+    // usage error, and a usage error should read like one, not like a crash.
+    let args;
+    try {
+        args = parseArgs(process.argv.slice(2));
+    }
+    catch (error) {
+        console.error('loop-sync failed:', error instanceof Error ? error.message : error);
+        process.exit(1);
+    }
     if (args.help) {
         console.log(`loop-sync — detect and sync drift between Loop configuration files
 
