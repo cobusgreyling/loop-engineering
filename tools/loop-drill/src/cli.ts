@@ -81,6 +81,31 @@ Examples:
   loop-drill . --record
 `;
 
+const DRILL_NAMES = ['gate', 'breaker', 'verifier', 'injection'] as const;
+
+/**
+ * `--only` used to be split and used as-is, so `--only gate,breakr` ran the
+ * gate drills and dropped the typo: the report looked like a full run of the
+ * drills that were named, while the breaker drill never fired. Naming the
+ * unknown drill is the only way the operator learns it did not run.
+ */
+function parseOnly(raw: string): string {
+  const names = raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (names.length === 0) {
+    throw new Error(`--only requires at least one of: ${DRILL_NAMES.join(', ')}`);
+  }
+  const unknown = names.filter(
+    (name) => !DRILL_NAMES.includes(name as (typeof DRILL_NAMES)[number]),
+  );
+  if (unknown.length > 0) {
+    throw new Error(`Unknown drill in --only: ${unknown.join(', ')}. Accepted: ${DRILL_NAMES.join(', ')}`);
+  }
+  return names.join(',');
+}
+
 function parseArgs(argv: string[]): Flags {
   const flags: Flags = {
     root: '.',
@@ -112,7 +137,7 @@ function parseArgs(argv: string[]): Flags {
         flags.record = true;
         break;
       case '--only':
-        flags.only = next();
+        flags.only = parseOnly(next());
         break;
       case '--verifier-cmd':
         flags.verifierCmd = next();
