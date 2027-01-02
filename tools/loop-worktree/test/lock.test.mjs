@@ -10,6 +10,7 @@ import {
   listLocks,
   sweepExpiredLocks,
   pathsOverlap,
+  normalizeLockPath,
   isExpired,
 } from '@cobusgreyling/loop-worktree/lock';
 
@@ -259,4 +260,24 @@ test('lockPaths deadlock detection aborts cycle immediately', async () => {
   // A is still waiting, release B so A can finish
   await unlockOwner(dir, 'B');
   await pA;
+});
+
+// The overlap check is textual, so one file spelled two ways read as two files and
+// two owners could hold a lock on the same path at the same time.
+test('pathsOverlap: one file spelled differently is still one file', () => {
+  for (const [a, b] of [
+    ['src/x.ts', './src/x.ts'],
+    ['src/x.ts', 'src\\x.ts'],
+    ['src/x.ts', 'src/x.ts/'],
+    ['src/x.ts', 'src/./x.ts'],
+    ['src/**', 'docs/../src/x.ts'],
+    ['./a/**/b/c', 'a/b/c'],
+  ]) {
+    assert.equal(pathsOverlap(a, b), true, `${a} and ${b} name the same path`);
+    assert.equal(pathsOverlap(b, a), true, `${b} and ${a} name the same path`);
+  }
+  // Normalizing must not merge genuinely different paths.
+  assert.equal(pathsOverlap('src/x.ts', 'src/y.ts'), false);
+  assert.equal(pathsOverlap('../outside.ts', 'outside.ts'), false);
+  assert.equal(normalizeLockPath('docs/../../etc/passwd'), '../etc/passwd');
 });
