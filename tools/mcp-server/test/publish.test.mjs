@@ -23,8 +23,12 @@ async function fixture(t) {
 }
 
 function pack(cwd, destination) {
-  return spawnSync('npm', ['run', '--silent', 'pack:publish', '--', '--pack-destination', destination], {
-    cwd, encoding: 'utf8', timeout: 30_000,
+  // Windows ships npm as `npm.cmd`, which Node will only spawn through a
+  // shell; POSIX resolves plain `npm`. Without this the suite reports
+  // status=null (ENOENT) on Windows instead of exercising the pack script.
+  const isWindows = process.platform === 'win32';
+  return spawnSync(isWindows ? 'npm.cmd' : 'npm', ['run', '--silent', 'pack:publish', '--', '--pack-destination', destination], {
+    cwd, encoding: 'utf8', timeout: 30_000, shell: isWindows,
   });
 }
 
@@ -33,8 +37,11 @@ test('publication tarball uses public sibling versions and preserves the develop
   const result = pack(cwd, destination);
   assert.equal(result.status, 0, result.stderr);
   const [artifact] = JSON.parse(result.stdout);
-  const unpacked = spawnSync('tar', ['-xOf', join(destination, artifact.filename), 'package/package.json'], {
-    encoding: 'utf8', timeout: 10_000,
+  // Pass the archive name relative to its directory: bsdtar (the `tar` that
+  // ships with Windows) parses the drive letter in `C:\...` as a remote host
+  // and aborts with "Cannot connect to C:".
+  const unpacked = spawnSync('tar', ['-xOf', artifact.filename, 'package/package.json'], {
+    cwd: destination, encoding: 'utf8', timeout: 10_000,
   });
   assert.equal(unpacked.status, 0, unpacked.stderr);
   const expected = JSON.parse(original);
