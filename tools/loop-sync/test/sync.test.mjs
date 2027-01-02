@@ -1,17 +1,22 @@
 import { test, describe, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { mkdir, writeFile, rm, readFile, access } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm, readFile, access } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { runSync, formatReport, extractFrontmatter, levelForScore } from '../dist/sync.js';
 
-const testDir = path.join(process.cwd(), '.test-tmp');
+// Per-test scratch directory. A fixed path under cwd is not safe: `rm` can fail
+// with EBUSY on Windows when a handle is still open, and the leftover directory
+// then makes the next run see the files auto-fix was supposed to create — the
+// suite goes red on a tree that is actually fine.
+let testDir;
 const exec = promisify(execFile);
 const CLI = path.resolve('dist/cli.js');
 
 async function setupTestDir() {
-  await mkdir(testDir, { recursive: true });
+  testDir = await mkdtemp(path.join(tmpdir(), 'loop-sync-'));
 
   await writeFile(
     path.join(testDir, 'STATE.md'),
@@ -84,10 +89,14 @@ describe('runSync', () => {
 });
 
 describe('runSync auto-fix', () => {
-  const fixDir = path.join(process.cwd(), '.test-tmp-autofix');
+  let fixDir;
 
-  beforeEach(() => mkdir(fixDir, { recursive: true }));
-  afterEach(() => rm(fixDir, { recursive: true, force: true }));
+  beforeEach(async () => {
+    fixDir = await mkdtemp(path.join(tmpdir(), 'loop-sync-autofix-'));
+  });
+  afterEach(async () => {
+    await rm(fixDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  });
 
   test('scaffolds STATE.md, gate.yaml, loop-budget.md, and loop-run-log.md when missing', async () => {
     const report = await runSync({ targetDir: fixDir, autoFix: true, dryRun: false, verbose: false });
