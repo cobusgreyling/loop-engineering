@@ -25,17 +25,30 @@ function parseArgs(argv: string[]) {
   let orchestration = 'single';
   let withCaching = false;
 
+  // A value flag used to take whatever token followed it: "--pattern --json" read
+  // "--json" as the pattern id (and lost the flag), and "--cadence" at the end of
+  // the line silently kept the registry cadence while printing a full estimate as
+  // if the override had applied. Require a real value, never another flag.
+  const takeValue = (flag: string, value: string | undefined): string => {
+    if (value === undefined || value === '' || value.startsWith('-')) {
+      throw new Error(`${flag} requires a value.`);
+    }
+    return value;
+  };
+
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--pattern' || a === '-p') pattern = argv[++i];
-    else if (a === '--cadence' || a === '-c') cadence = argv[++i];
-    else if (a === '--level' || a === '-l') level = argv[++i] as ReadinessLevel;
-    else if (a === '--orchestration' || a === '-o') orchestration = argv[++i];
+    if (a === '--pattern' || a === '-p') pattern = takeValue(a, argv[++i]);
+    else if (a === '--cadence' || a === '-c') cadence = takeValue(a, argv[++i]);
+    else if (a === '--level' || a === '-l') level = takeValue(a, argv[++i]) as ReadinessLevel;
+    else if (a === '--orchestration' || a === '-o') orchestration = takeValue(a, argv[++i]);
     else if (a === '--conservative') conservative = true;
     else if (a === '--json') json = true;
     else if (a === '--list') list = true;
     else if (a === '--with-caching') withCaching = true;
     else if (a === '--help' || a === '-h') return { help: true as const };
+    // An unmatched flag used to be dropped: a mistyped "--levle L2" estimated L1.
+    else throw new Error(`Unknown flag "${a}". Run loop-cost --help for the accepted flags.`);
   }
 
   return { help: false as const, pattern, cadence, level, conservative, json, list, orchestration, withCaching };
