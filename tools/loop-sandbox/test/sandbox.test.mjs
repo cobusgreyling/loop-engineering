@@ -396,3 +396,24 @@ test('SIGINT mid-run releases the lock instead of stranding it', async () => {
     await rm(root, { recursive: true, force: true }).catch(() => {});
   }
 });
+
+test('run reports an option that is missing its value instead of using the default', async () => {
+  const root = await setupTestRepo();
+  try {
+    for (const flag of ['--base', '--lock-owner', '--lock-ttl', '--lock-wait']) {
+      let thrown;
+      try {
+        execFileSync(process.execPath, [
+          path.join(testDir, '../dist/cli.js'), 'run', flag, '--', process.execPath, '-e', 'process.exit(0)',
+        ], { cwd: root, encoding: 'utf8', stdio: 'pipe' });
+      } catch (err) {
+        thrown = err;
+      }
+      assert.ok(thrown, `${flag} with no value must fail instead of running with the default`);
+      assert.strictEqual(thrown.status, 1, `${flag} must exit 1`);
+      assert.match(String(thrown.stderr), new RegExp(`${flag} requires a value`));
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true }).catch(() => {});
+  }
+});

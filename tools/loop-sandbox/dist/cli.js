@@ -28,13 +28,24 @@ async function main() {
         let lockOwner;
         let lockTtl;
         let lockWait;
+        // A trailing `--base` (or any option that takes a value) with nothing after
+        // it used to leave the variable undefined, so the run silently continued
+        // with the default. Report the flag instead of guessing a default.
+        const takeValue = (flag, index) => {
+            const value = sandboxOptionsArgs[index + 1];
+            if (value === undefined || value.startsWith('-')) {
+                console.error(`❌ ${flag} requires a value.`);
+                process.exit(1);
+            }
+            return value;
+        };
         for (let i = 0; i < sandboxOptionsArgs.length; i++) {
             const arg = sandboxOptionsArgs[i];
             if (arg === '--shell') {
                 shell = true;
             }
             else if (arg === '--base') {
-                base = sandboxOptionsArgs[++i];
+                base = takeValue(arg, i++);
             }
             else if (arg === '--lock-paths') {
                 lockPaths = (sandboxOptionsArgs[++i] ?? '').split(',').map((p) => p.trim()).filter(Boolean);
@@ -44,13 +55,13 @@ async function main() {
                 }
             }
             else if (arg === '--lock-owner') {
-                lockOwner = sandboxOptionsArgs[++i];
+                lockOwner = takeValue(arg, i++);
             }
             else if (arg === '--lock-ttl') {
-                lockTtl = sandboxOptionsArgs[++i];
+                lockTtl = takeValue(arg, i++);
             }
             else if (arg === '--lock-wait') {
-                lockWait = sandboxOptionsArgs[++i];
+                lockWait = takeValue(arg, i++);
             }
             else {
                 console.error(`❌ Unknown option: ${arg}`);
