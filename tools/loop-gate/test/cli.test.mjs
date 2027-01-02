@@ -147,3 +147,22 @@ test('cli check rejects an unknown flag instead of falling back to gate.yaml', a
   const strict = runCli(['check', '--action', 'commit', '--paths', 'src/index.ts', '--gate-file', 'strict.yaml'], dir);
   assert.equal(strict.status, 2);
 })
+
+test('cli check names the option that is missing its value', async (t) => {
+  // `--action --paths a.ts` used to swallow "--paths" as the action and then
+  // report `Unknown flag "a.ts"`, and a trailing `--gate-file` left the path
+  // undefined so the error read `Gate config not found: undefined.`
+  const dir = await freshGateDir();
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  const missingAction = runCli(['check', '--action', '--paths', 'src/index.ts'], dir);
+  assert.equal(missingAction.status, 1, missingAction.stdout);
+  assert.equal(missingAction.stdout, '', 'an incomplete invocation must not emit a decision');
+  assert.match(missingAction.stderr, /--action requires a value/);
+
+  const missingGateFile = runCli(['check', '--action', 'commit', '--paths', 'src/index.ts', '--gate-file'], dir);
+  assert.equal(missingGateFile.status, 1, missingGateFile.stdout);
+  assert.equal(missingGateFile.stdout, '', 'an incomplete invocation must not emit a decision');
+  assert.match(missingGateFile.stderr, /--gate-file requires a value/);
+  assert.doesNotMatch(missingGateFile.stderr, /undefined/);
+});
