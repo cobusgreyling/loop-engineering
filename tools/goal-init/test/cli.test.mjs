@@ -31,6 +31,33 @@ describe('goal-init cli', () => {
   beforeEach(setupTestDir);
   afterEach(cleanupTestDir);
 
+  test('refuses a misspelled --dry-run instead of scaffolding for real', async () => {
+    // `--dryrun` is one dash short. Skipping unknown options turned that into a
+    // real scaffold, the opposite of the preview the caller asked for.
+    await assert.rejects(
+      exec('node', [CLI, testDir, '--dryrun']),
+      (err) => {
+        assert.equal(err.code, 1);
+        assert.match(err.stderr, /Unknown option "--dryrun"/);
+        return true;
+      },
+    );
+    assert.equal(await exists(path.join(testDir, 'GOAL.md')), false, 'nothing may be written');
+    assert.equal(await exists(path.join(testDir, '.grok')), false, 'nothing may be written');
+  });
+
+  test('refuses --tool without a value', async () => {
+    await assert.rejects(
+      exec('node', [CLI, testDir, '--tool']),
+      (err) => {
+        assert.equal(err.code, 1);
+        assert.match(err.stderr, /--tool requires a value/);
+        return true;
+      },
+    );
+    assert.equal(await exists(path.join(testDir, 'GOAL.md')), false);
+  });
+
   test('scaffolds goal configuration correctly', async () => {
     const { stdout } = await exec('node', [CLI, testDir, '--tool', 'grok']);
     

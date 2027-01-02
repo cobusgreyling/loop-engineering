@@ -16,12 +16,23 @@ function parseArgs(argv: string[]) {
   let target = '.';
   let dryRun = false;
 
+  // Unknown options used to be skipped, so `goal-init . --dryrun` (one dash
+  // short) scaffolded the whole tree instead of printing what it would write --
+  // the opposite of what the caller asked for. Refuse the option by name.
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--tool' || a === '-t') tool = argv[++i] as Tool;
+    if (a === '--tool' || a === '-t') {
+      const value = argv[i + 1];
+      if (value === undefined || value.startsWith('-')) {
+        throw new Error(`${a} requires a value: grok, claude, codex or opencode.`);
+      }
+      tool = value as Tool;
+      i++;
+    }
     else if (a === '--dry-run') dryRun = true;
     else if (a === '--help' || a === '-h') return { help: true as const, tool, target, dryRun };
     else if (!a.startsWith('-')) target = a;
+    else throw new Error(`Unknown option "${a}". Run goal-init --help for the accepted options.`);
   }
 
   return { help: false as const, tool, target, dryRun };
