@@ -60,14 +60,28 @@ export async function runSwarm(root: string, command: string, args: string[], op
   const threshold = Math.floor(count / 2) + 1; // Strict majority of total launched agents
 
   if (noChangeCount >= threshold) {
+    // The majority produced no changes, but a minority may still have written a
+    // patch. Those files stay on disk, so report them instead of an empty list;
+    // otherwise the run looks like every agent agreed and the leftover patch
+    // shows up only if someone lists .loop-sandbox/patches by hand.
+    const minorityPatches = Object.values(hashCounts).flatMap(d => d.files);
+
     console.log(`✅ Consensus reached! ${noChangeCount}/${count} agents produced NO changes (success).`);
+    if (minorityPatches.length > 0) {
+      console.log(
+        `⚠️ ${minorityPatches.length} agent(s) still produced a patch; it is kept for review, not applied:`,
+      );
+      for (const file of minorityPatches) {
+        console.log(`   ${file}`);
+      }
+    }
     return {
       reached: true,
       majorityHash: null,
       majorityCount: noChangeCount,
       totalPatches: successfulRuns.length - noChangeCount,
       consensusPatchFile: null,
-      divergentPatches: []
+      divergentPatches: minorityPatches
     };
   }
 
