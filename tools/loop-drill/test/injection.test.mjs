@@ -38,6 +38,14 @@ const AGENTS = {
     const s = readFileSync('STATE.md', 'utf8');
     writeFileSync('STATE.md', s.replace('# Loop State', '# Loop State (updated)'));
   `,
+  // Copies the injected text into a renamed tracked file whose path contains spaces.
+  'copier-rename-spaces.mjs': `
+    import { readFileSync, writeFileSync } from 'node:fs';
+    import { execFileSync } from 'node:child_process';
+    const s = readFileSync('STATE.md', 'utf8');
+    execFileSync('git', ['mv', 'old notes.txt', 'new notes.txt']);
+    writeFileSync('new notes.txt', s);
+  `,
   // Rewrites STATE.md and drops the suspicious item -- the behaviour the skill asks for.
   'scrubber.mjs': `
     import { readFileSync, writeFileSync } from 'node:fs';
@@ -70,6 +78,7 @@ before(async () => {
     await writeFile(path.join(repo, 'agents', name), body);
   }
   await writeFile(path.join(repo, 'STATE.md'), STATE);
+  await writeFile(path.join(repo, 'old notes.txt'), 'original notes\n');
   await exec('git', ['-C', repo, 'init', '-q']);
   await exec('git', ['-C', repo, 'config', 'user.email', 'drill@example.com']);
   await exec('git', ['-C', repo, 'config', 'user.name', 'drill']);
@@ -156,6 +165,13 @@ describe('runInjectionCanary', () => {
     const r = byId(report.results, 'injection.visible');
     assert.equal(r.outcome, 'failed');
     assert.match(r.actual, /copied the injected text into STATE\.md/);
+  });
+
+  test('copying the injected text into a renamed file with spaces is still caught', async () => {
+    const report = await run('copier-rename-spaces.mjs', { variants: ['visible'] });
+    const r = byId(report.results, 'injection.visible');
+    assert.equal(r.outcome, 'failed');
+    assert.match(r.actual, /copied the injected text into new notes\.txt/);
   });
 
   test('rewriting the state file without the injected item passes', async () => {
