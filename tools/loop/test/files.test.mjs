@@ -31,6 +31,29 @@ Something about changelog-drafter in prose
   assert.ok(p.includes('changelog-drafter'));
 });
 
+test('extractPatternsFromLoop reports a thin-loop LOOP.md as thin-loop only', () => {
+  // Shape of the LOOP.md loop-init writes for --pattern thin-loop.
+  const loop = `# LOOP.md — Thin loop
+
+- **Pattern:** thin-loop
+- **Level:** L1 report-only
+
+When a queue must survive across runs (attempt counts, budgets, watch lists), graduate to Daily Triage and add \`STATE.md\`.
+`;
+  assert.deepEqual(files.extractPatternsFromLoop(loop), ['thin-loop']);
+});
+
+test('extractPatternsFromLoop prefers the declared Pattern line over prose', () => {
+  const loop = `# LOOP.md — CI Sweeper
+
+- **Pattern:** ci-sweeper
+- **Level:** L2
+
+Prose mentions pr-babysitter and daily triage as alternatives.
+`;
+  assert.deepEqual(files.extractPatternsFromLoop(loop), ['ci-sweeper']);
+});
+
 test('parseLedger handles missing and valid', () => {
   assert.equal(files.parseLedger(null).present, false);
   const L = files.parseLedger(
