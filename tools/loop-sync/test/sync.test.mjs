@@ -11,6 +11,9 @@ const exec = promisify(execFile);
 const CLI = path.resolve('dist/cli.js');
 
 async function setupTestDir() {
+  // Start from an empty directory: a run that was interrupted leaves files behind,
+  // and the next run then reports them as existing instead of missing.
+  await rm(testDir, { recursive: true, force: true });
   await mkdir(testDir, { recursive: true });
 
   await writeFile(
@@ -86,7 +89,13 @@ describe('runSync', () => {
 describe('runSync auto-fix', () => {
   const fixDir = path.join(process.cwd(), '.test-tmp-autofix');
 
-  beforeEach(() => mkdir(fixDir, { recursive: true }));
+  // Clearing matters more here than elsewhere: with a leftover file present,
+  // runSync autoFix finds it and never reports the "scaffolded" info issue this
+  // suite asserts, so the test failed only on a machine that ran it before.
+  beforeEach(async () => {
+    await rm(fixDir, { recursive: true, force: true });
+    await mkdir(fixDir, { recursive: true });
+  });
   afterEach(() => rm(fixDir, { recursive: true, force: true }));
 
   test('scaffolds STATE.md, gate.yaml, loop-budget.md, and loop-run-log.md when missing', async () => {
